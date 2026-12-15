@@ -1,0 +1,22 @@
+# ===== BÍ MẬT: tuyệt đối không đưa lên GitHub =====
+.env
+.env.*
+!.env.example
+
+# ===== Môi trường ảo Python =====
+.venv/
+venv/
+
+# ===== File sinh ra khi chạy (tạo lại được, không cần lưu) =====
+__pycache__/
+*.pyc
+vectorstore/
+logs/
+data/processed/*
+!data/processed/.gitkeep
+
+# ===== IDE / hệ điều hành =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

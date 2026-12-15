@@ -1,0 +1,3 @@
+# Giai đoạn 0: chỉ cần 2 thư viện. Các giai đoạn sau sẽ thêm dần.
+python-dotenv>=1.0     # đọc biến môi trường từ file .env
+google-genai>=1.0      # SDK chính thức mới của Gemini (import: from google import genai)

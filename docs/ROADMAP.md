@@ -1,0 +1,222 @@
+# Lộ trình project: Chatbot tra cứu luật giao thông đường bộ Việt Nam (RAG)
+
+> File này là "sổ tay" của project. Mỗi khi xong một bước, đánh dấu `[x]`,
+> ghi vào phần **Nhật ký** ở cuối file và commit.
+
+## Mục tiêu
+
+- Người dùng hỏi bằng tiếng Việt, ví dụ: *"Xe máy không đội mũ bảo hiểm phạt bao nhiêu?"*
+- Chatbot trả lời mức phạt, **trích dẫn Điều, Khoản, Điểm và văn bản** cụ thể.
+- Không có thông tin trong tài liệu thì trả lời *"Không có thông tin"*, tuyệt đối không bịa.
+- Hiển thị đoạn luật gốc bên dưới câu trả lời để người dùng tự kiểm tra.
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+    subgraph Indexing["Indexing (chạy 1 lần)"]
+        A[PDF/DOCX văn bản luật] --> B[Làm sạch] --> C[Chunking] --> D[Embedding] --> E[(ChromaDB)]
+    end
+    subgraph Query["Hỏi đáp"]
+        U[Người dùng] --> S[Streamlit] -->|HTTP POST /ask| F[FastAPI]
+        F --> R[Retriever] --> E
+        R --> G[Gemini] --> F
+        F -->|answer + trích dẫn + đoạn gốc| S
+    end
+```
+
+## Văn bản nguồn
+
+Danh sách đầy đủ và link tải chính thức nằm ở [data/SOURCES.md](../data/SOURCES.md).
+
+| Văn bản | Vai trò | Hiệu lực |
+|---|---|---|
+| Nghị định 168/2024/NĐ-CP | Văn bản gốc về mức phạt, trừ điểm GPLX | 01/01/2025 |
+| **Nghị định 238/2026/NĐ-CP** | **Sửa đổi, bổ sung NĐ 168** (mới nhất) | **15/08/2026** |
+| Luật TTATGT đường bộ 2024 | Quy tắc giao thông (mở rộng, chưa bắt buộc) | 01/01/2025 |
+
+### ⚠️ Vấn đề quan trọng: nghị định sửa đổi
+NĐ 238 **không chép lại toàn bộ** NĐ 168. Nó chỉ ghi kiểu *"Sửa đổi khoản 2 Điều 7 như sau: ..."*.
+Nếu đưa cả hai văn bản vào ChromaDB một cách ngây thơ, chatbot có thể lấy **mức phạt cũ đã bị thay thế**.
+
+Có 3 cách xử lý (bạn sẽ chọn ở bước 1.1):
+
+| Cách | Ưu điểm | Nhược điểm |
+|---|---|---|
+| A. Dùng **văn bản hợp nhất** (nếu cơ quan nhà nước đã ban hành, hoặc bản "đã cập nhật" trên trang luật) | Đơn giản nhất, text đã là bản đang có hiệu lực | Phải kiểm tra kỹ nguồn; bản của trang thương mại không phải nguồn chính thức |
+| B. **Tự hợp nhất bằng code**: đọc NĐ 238, tìm các câu "sửa đổi khoản X Điều Y", thay vào NĐ 168 | Hiểu sâu dữ liệu, rất đáng kể trong CV | Khó, dễ sót; NĐ sửa đổi viết không hoàn toàn đều |
+| C. Đưa cả 2 văn bản vào, gắn metadata `van_ban`, `hieu_luc`, prompt dặn "ưu tiên quy định sửa đổi" | Làm nhanh | Phụ thuộc LLM, dễ trả lời sai khi retriever chỉ lấy được đoạn cũ |
+
+---
+
+## Cấu trúc thư mục
+
+```
+Chatbot_RAG/
+├── data/
+│   ├── raw/                  # PDF/DOCX gốc
+│   ├── processed/            # text sạch, chunks.jsonl (gitignore)
+│   └── SOURCES.md            # nguồn, link, ngày tải từng văn bản
+├── docs/ROADMAP.md           # file này
+├── vectorstore/              # ChromaDB (gitignore)
+├── src/
+│   ├── config.py
+│   ├── ingest/               # loader.py, cleaner.py, chunker.py
+│   ├── indexing/             # build_index.py
+│   ├── rag/                  # retriever.py, prompts.py, pipeline.py
+│   ├── api/                  # main.py, schemas.py
+│   └── utils/                # logger.py
+├── app/streamlit_app.py
+├── scripts/                  # check_gemini.py, ask_cli.py
+├── eval/                     # testset.jsonl, evaluate.py, results/
+├── logs/                     # (gitignore)
+├── Dockerfile, docker-compose.yml, start.sh
+├── requirements.txt, .env.example, .gitignore
+└── README.md
+```
+
+---
+
+## Giai đoạn 0: Chuẩn bị môi trường (~0,5 ngày)
+
+- [x] 0.1 Khung thư mục, `.gitignore`, `.env.example`, `requirements.txt`, `src/config.py`
+- [x] 0.2 Script `scripts/check_gemini.py` gọi thử Gemini
+- [x] 0.3 Tạo venv, cài thư viện, điền key vào `.env`, chạy `python -m scripts.check_gemini` thành công
+- [ ] 0.4 `git init`, kiểm tra `.env` không nằm trong `git status`, push lên GitHub
+
+**Xong khi:** Gemini trả lời được, repo đã lên GitHub và không có key.
+
+---
+
+## Giai đoạn 1: RAG cơ bản trên terminal (~1 tuần)
+
+- [x] 1.0 Chọn cách xử lý sửa đổi: **A, văn bản hợp nhất**
+- [ ] 1.1 Tìm/tải văn bản hợp nhất (hoặc tự hợp nhất thủ công), ghi vào `data/SOURCES.md`
+- [ ] 1.2 `loader.py`: đọc PDF/DOCX ra text (so sánh `pypdf` và `pymupdf` với chữ tiếng Việt)
+- [ ] 1.3 `cleaner.py`: bỏ số trang, header/footer, chuẩn hóa Unicode NFC, nối dòng bị ngắt
+- [ ] 1.4 `chunker.py`: chunk theo số ký tự, lưu `chunks.jsonl` để xem bằng mắt
+- [ ] 1.5 **Chọn embedding model** (bge-m3 / multilingual-e5 / vietnamese-bi-encoder / Gemini Embedding)
+- [ ] 1.6 `build_index.py`: embed và lưu vào ChromaDB (persist ra đĩa)
+- [ ] 1.7 `pipeline.py` + `scripts/ask_cli.py`: retriever, Gemini, hỏi đáp trên terminal
+
+**Xong khi:** hỏi trên terminal và nhận được câu trả lời dựa trên tài liệu.
+
+---
+
+## Giai đoạn 2: Chống bịa và trích dẫn (~3–4 ngày)
+
+- [ ] 2.1 Metadata cho mỗi chunk: `van_ban`, `dieu`, `khoan`, `diem`, `tieu_de_dieu`, `hieu_luc`
+- [ ] 2.2 Prompt: chỉ dùng context, bắt buộc trích "Điểm, Khoản, Điều, văn bản", không có thì trả "Không có thông tin"
+- [ ] 2.3 Output có cấu trúc (JSON): `answer` + danh sách chunk đã dùng
+- [ ] 2.4 Ngưỡng similarity: không chunk nào đủ liên quan thì từ chối luôn, không gọi LLM
+- [ ] 2.5 Trả về đoạn luật gốc kèm câu trả lời
+
+**Xong khi:** câu ngoài phạm vi (*"Thủ tục ly hôn?"*) bị từ chối; câu trong phạm vi có trích dẫn đúng.
+
+---
+
+## Giai đoạn 3: Backend FastAPI (~2–3 ngày)
+
+- [ ] 3.1 `schemas.py`: `AskRequest {question, top_k?}`, `AskResponse {answer, citations, sources, latency_ms}`
+- [ ] 3.2 `main.py`: `POST /ask`, `GET /health`
+- [ ] 3.3 Nạp embedding model + ChromaDB **một lần khi khởi động** (lifespan), không nạp lại mỗi request
+- [ ] 3.4 Xử lý lỗi: Gemini timeout / hết quota thì trả mã lỗi rõ ràng
+- [ ] 3.5 Test qua Swagger UI `/docs`
+
+---
+
+## Giai đoạn 4: Giao diện Streamlit (~2 ngày)
+
+- [ ] 4.1 Ô chat, gọi API bằng `requests` (URL đọc từ biến môi trường `API_URL`)
+- [ ] 4.2 Câu trả lời ở trên, `st.expander` chứa từng đoạn luật gốc + Điều/Khoản
+- [ ] 4.3 Hiển thị latency, báo lỗi thân thiện khi API không chạy
+
+---
+
+## Giai đoạn 5: Bộ test và đánh giá (~1 tuần)
+
+- [ ] 5.1 `eval/testset.jsonl`: 50–100 câu `{question, expected_dieu, expected_khoan, expected_fine, in_scope}`
+  - ~10–15% câu ngoài phạm vi
+  - Nhiều cách diễn đạt: văn nói, viết tắt, hỏi gián tiếp
+  - **Có câu hỏi về các điểm NĐ 238 sửa đổi** (để kiểm tra chatbot không trả lời theo bản cũ)
+- [ ] 5.2 `eval/evaluate.py` đo:
+  - **Hit@k**: điều/khoản đúng có nằm trong top-k không
+  - **Answer accuracy**: mức phạt khớp đáp án (regex số tiền)
+  - **Citation accuracy**: trích dẫn đúng Điều/Khoản
+  - **Refusal accuracy**: câu ngoài phạm vi bị từ chối đúng
+- [ ] 5.3 Delay + retry vì gói miễn phí Gemini giới hạn số request/phút
+- [ ] 5.4 Lưu kết quả baseline vào `eval/results/`
+
+---
+
+## Giai đoạn 6: Cải tiến và so sánh (~1 tuần)
+
+- [ ] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk)
+- [ ] 6.2 Hybrid search: BM25 + semantic (`EnsembleRetriever` hoặc tự cài RRF)
+- [ ] 6.3 Reranker (ví dụ `BAAI/bge-reranker-v2-m3`)
+- [ ] 6.4 Điền bảng so sánh:
+
+| Cấu hình | Hit@5 | Answer acc | Citation acc | Refusal acc | Latency p50 |
+|---|---|---|---|---|---|
+| A. Chunk theo ký tự + semantic | | | | | |
+| B. Chunk theo Điều/Khoản + semantic | | | | | |
+| C. B + Hybrid (BM25 + semantic) | | | | | |
+| D. C + Reranker | | | | | |
+
+---
+
+## Giai đoạn 7: Logging và latency (~1 ngày)
+
+- [ ] 7.1 `logger.py`: ghi JSONL mỗi request (thời gian, câu hỏi, t_retrieve, t_llm, tổng latency, có từ chối không)
+- [ ] 7.2 Script tính latency p50/p95 từ log
+
+---
+
+## Giai đoạn 8: Docker (~2–3 ngày)
+
+- [ ] 8.1 `Dockerfile`: tải sẵn embedding model lúc build
+- [ ] 8.2 `docker-compose.yml`: service `api` + `ui`, chạy bằng `docker compose up`
+- [ ] 8.3 `.env` truyền vào lúc chạy, không nằm trong image
+
+---
+
+## Giai đoạn 9: Deploy Hugging Face Spaces (~1–2 ngày)
+
+- [ ] 9.1 Space loại **Docker** (HF **không** chạy docker-compose: 1 container, 1 cổng 7860)
+- [ ] 9.2 `start.sh`: uvicorn cổng 8000 (nội bộ) + Streamlit cổng 7860
+- [ ] 9.3 Key lưu trong **Secrets** của Space
+- [ ] 9.4 Quyết định: build vectorstore lúc `docker build` hay commit sẵn
+
+---
+
+## Giai đoạn 10: README chuyên nghiệp (~1–2 ngày)
+
+- [ ] Bài toán, sơ đồ kiến trúc (Mermaid), tech stack
+- [ ] Cách chạy: local, Docker
+- [ ] Bảng kết quả giai đoạn 6
+- [ ] Ảnh/GIF demo, link Space
+- [ ] Hạn chế và hướng phát triển
+
+---
+
+## Câu ghi CV theo giai đoạn
+
+| Giai đoạn | Câu CV (điền khi xong, kèm số liệu) |
+|---|---|
+| 1–2 | |
+| 3–4 | |
+| 5–6 | |
+| 7–9 | |
+
+## Quyết định đã chốt
+
+| Ngày | Quyết định | Lý do |
+|---|---|---|
+| 2026-12-15 | Dùng NĐ 168/2024 + NĐ 238/2026 (bản sửa đổi mới nhất) | Đảm bảo mức phạt đang có hiệu lực |
+| 2026-12-15 | Xử lý sửa đổi theo **cách A: văn bản hợp nhất**. Nếu chưa có bản hợp nhất chính thức thì **tự hợp nhất thủ công** (xem SOURCES.md) | Text đưa vào RAG chỉ chứa quy định đang có hiệu lực, chatbot không thể lấy nhầm mức phạt cũ |
+
+## Nhật ký
+
+- **2026-12-15**: Xong 0.1, 0.2 (khung project, config, script gọi thử Gemini).
+- **2026-12-15**: Chọn cách A (văn bản hợp nhất). Tra cứu chưa thấy VBHN chính thức NĐ 168 + NĐ 238.
+- **2026-12-15**: Xong 0.3. Gọi Gemini thành công. `gemini-2.5-flash` báo 404 (không còn cấp cho người dùng mới), đổi sang `gemini-3.5-flash-lite`.
