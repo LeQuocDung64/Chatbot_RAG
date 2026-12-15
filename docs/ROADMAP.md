@@ -124,7 +124,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 - [x] 2.0 **Câu dẫn khoản**: khi build index, gắn vào metadata của chunk bắt đầu giữa khoản (201/325 chunk) nguyên văn dòng mở đầu khoản (chứa mức phạt); pipeline chèn dòng này vào prompt. Không đổi chunk/vector → giai đoạn 6 vẫn so sánh công bằng
 - [x] 2.0b **Cảnh báo index cũ**: lưu SHA-256 của file luật + code xử lý (loader/cleaner/structure/chunker/build_index) vào metadata collection; khi mở index so lại, lệch thì cảnh báo build lại; khác embedding model thì báo lỗi
-- [ ] 2.0c **Đoạn trích Điều 52** (sửa NĐ 100): prompt dùng cờ `co_trich_dan`, ghi rõ đây là nội dung sửa văn bản khác, không phải mức phạt của NĐ 168
+- [x] 2.0c **Điều 52 sửa NĐ 100/2019**: chunk thuộc Điều có tiêu đề "Sửa đổi, bổ sung ... Nghị định số X" (9 chunk của Điều 52) được thêm dòng "Lưu ý" trong prompt: mọi Điều/khoản/điểm trong phần đó là của NĐ 100, không phải NĐ 168; system prompt thêm quy tắc 5 (ghi tên Nghị định ngay cạnh số Điều từ câu đầu; câu hỏi mơ hồ thì nói rõ không áp dụng cho Điều cùng số NĐ 168). Sửa lỗi "Điều 7 bị bãi bỏ" (thực ra là Điều 7 NĐ 100); chạy 5 lần đều đúng
 - [ ] 2.1 Metadata cho mỗi chunk: `van_ban`, `dieu`, `khoan`, `diem`, `tieu_de_dieu`, `hieu_luc`
 - [ ] 2.2 Prompt: chỉ dùng context, bắt buộc trích "Điểm, Khoản, Điều, văn bản", không có thì trả "Không có thông tin"
 - [ ] 2.3 Output có cấu trúc (JSON): `answer` + danh sách chunk đã dùng

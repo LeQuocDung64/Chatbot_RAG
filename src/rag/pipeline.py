@@ -1,5 +1,6 @@
 # Bước 1.7: pipeline RAG cơ bản = tìm chunk liên quan (retriever) + nhờ Gemini viết câu trả lời.
 import json
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -19,7 +20,17 @@ Quy tắc:
 3. Khi nêu mức phạt, ghi rõ điểm, khoản, Điều và tên văn bản, ví dụ: (điểm h khoản 2 Điều 7 Nghị định 168/2024/NĐ-CP).
 4. Chú ý loại phương tiện: mỗi Điều áp dụng cho một loại xe (xem tiêu đề Điều trong tài liệu).
    Mức phạt của một điểm nằm ở câu dẫn của khoản chứa điểm đó (dòng "Câu dẫn khoản ..." hoặc dòng mở đầu khoản).
-5. Trả lời ngắn gọn bằng tiếng Việt."""
+5. Tài liệu có dòng "Lưu ý: Điều ... sửa đổi, bổ sung Nghị định số ...": mọi Điều, khoản, điểm nhắc tới trong phần đó
+   (kể cả trong ngoặc kép) là của Nghị định khác đó, KHÔNG phải của Nghị định 168/2024/NĐ-CP.
+   a) Không dùng phần đó làm quy định hay mức phạt của Nghị định 168/2024/NĐ-CP.
+   b) Khi nhắc tới một Điều, khoản, điểm trong phần đó, phải ghi tên Nghị định ngay cạnh số Điều, ngay từ CÂU ĐẦU TIÊN.
+      Viết: "Điều 7 Nghị định số 100/2019/NĐ-CP đã bị bãi bỏ ...". Không viết: "Có, Điều 7 đã bị bãi bỏ ...".
+   c) Nếu câu hỏi không nói rõ Điều đó của văn bản nào, nói rõ thêm: việc sửa đổi / bãi bỏ này áp dụng cho Nghị định
+      khác đó, không áp dụng cho Điều cùng số của Nghị định 168/2024/NĐ-CP.
+6. Trả lời ngắn gọn bằng tiếng Việt."""
+
+# Tiêu đề Điều sửa đổi văn bản KHÁC (Điều 52: "Sửa đổi, bổ sung một số điều của Nghị định số 100/2019/NĐ-CP ...")
+AMEND_OTHER_RE = re.compile(r"^Sửa đổi, bổ sung .*?(Nghị định số \d+/\d{4}/NĐ-CP)")
 
 
 # Mã loại sửa đổi trong metadata -> chữ đọc được
@@ -75,6 +86,18 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
     return hits
 
 
+# Tìm các Điều trong chunk là Điều sửa văn bản khác: {"52": "Nghị định số 100/2019/NĐ-CP"}
+def amended_docs(tieu_de_dieu: dict) -> dict:
+    return {d: m[1] for d, t in tieu_de_dieu.items() if (m := AMEND_OTHER_RE.match(t or ""))}
+
+
+# Dòng cảnh báo đặt trước nội dung chunk có Điều sửa văn bản khác (bước 2.0c)
+def amend_warning(tieu_de_dieu: dict) -> str:
+    return "".join(f"Lưu ý: Điều {d} sửa đổi, bổ sung {doc}. Mọi Điều, khoản, điểm nhắc tới trong phần Điều {d} "
+                   f"(kể cả trong ngoặc kép) là của {doc}, KHÔNG phải của Nghị định 168/2024/NĐ-CP.\n"
+                   for d, doc in amended_docs(tieu_de_dieu).items())
+
+
 # Ghép các chunk thành TÀI LIỆU [1..k] kèm vị trí, tiêu đề Điều, câu dẫn khoản (Augment)
 def build_prompt(question: str, hits: list[Hit]) -> str:
     parts = []
@@ -85,7 +108,7 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
         # Bước 2.0: chunk bắt đầu giữa khoản -> thêm câu dẫn khoản (mức phạt) trước nội dung.
         lead = f"Câu dẫn {h.cau_dan_vi_tri}: {h.cau_dan}\n" if h.cau_dan else ""
         parts.append(f"TÀI LIỆU [{i}]\nVăn bản: {h.source}\nVị trí: từ {h.tu} đến {h.den}\n"
-                     f"Thuộc: {titles}\n{lead}Nội dung:\n{h.text}{notes}")
+                     f"Thuộc: {titles}\n{amend_warning(h.tieu_de_dieu)}{lead}Nội dung:\n{h.text}{notes}")
     context = "\n\n".join(parts)
     return f"{context}\n\nCÂU HỎI: {question}"
 
