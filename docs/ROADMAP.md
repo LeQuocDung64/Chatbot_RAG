@@ -82,7 +82,7 @@ Chatbot_RAG/
 - [x] 0.1 Khung thư mục, `.gitignore`, `.env.example`, `requirements.txt`, `src/config.py`
 - [x] 0.2 Script `scripts/check_gemini.py` gọi thử Gemini
 - [x] 0.3 Tạo venv, cài thư viện, điền key vào `.env`, chạy `python -m scripts.check_gemini` thành công
-- [ ] 0.4 `git init`, kiểm tra `.env` không nằm trong `git status`, push lên GitHub
+- [x] 0.4 `git init`, kiểm tra `.env` không nằm trong `git status`, push lên GitHub
 
 **Xong khi:** Gemini trả lời được, repo đã lên GitHub và không có key.
 
@@ -91,7 +91,10 @@ Chatbot_RAG/
 ## Giai đoạn 1: RAG cơ bản trên terminal (~1 tuần)
 
 - [x] 1.0 Chọn cách xử lý sửa đổi: **A, văn bản hợp nhất**
-- [ ] 1.1 Tìm/tải văn bản hợp nhất (hoặc tự hợp nhất thủ công), ghi vào `data/SOURCES.md`
+- [x] 1.1a Tải bản Word chính thức từ Công báo (NĐ 168 phần 1 + 2, NĐ 238), ghi vào `data/SOURCES.md`
+- [ ] 1.1b Ghép NĐ 168 phần 1 + 2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác Công báo
+- [ ] 1.1c Hợp nhất **thủ công** NĐ 238 Điều 1–18 (sửa/bổ sung nguyên đoạn) theo `docs/ND238_CHECKLIST.md`
+- [ ] 1.1d Viết `scripts/apply_phrase_changes.py`: áp dụng **tự động** Điều 19 (sửa cụm từ), in báo cáo số chỗ thay
 - [ ] 1.2 `loader.py`: đọc PDF/DOCX ra text (so sánh `pypdf` và `pymupdf` với chữ tiếng Việt)
 - [ ] 1.3 `cleaner.py`: bỏ số trang, header/footer, chuẩn hóa Unicode NFC, nối dòng bị ngắt
 - [ ] 1.4 `chunker.py`: chunk theo số ký tự, lưu `chunks.jsonl` để xem bằng mắt
@@ -214,9 +217,12 @@ Chatbot_RAG/
 |---|---|---|
 | 2026-12-15 | Dùng NĐ 168/2024 + NĐ 238/2026 (bản sửa đổi mới nhất) | Đảm bảo mức phạt đang có hiệu lực |
 | 2026-12-15 | Xử lý sửa đổi theo **cách A: văn bản hợp nhất**. Nếu chưa có bản hợp nhất chính thức thì **tự hợp nhất thủ công** (xem SOURCES.md) | Text đưa vào RAG chỉ chứa quy định đang có hiệu lực, chatbot không thể lấy nhầm mức phạt cũ |
+| 2026-12-15 | Hợp nhất NĐ 238 theo cách **thủ công + script**: Điều 1–18 làm tay, Điều 19 (17 chỉ dẫn sửa cụm từ) dùng script | Điều 19 chỉ cho thay cụm từ ở đúng điểm/khoản được liệt kê; Ctrl+H thay toàn văn bản dễ sửa nhầm; script in báo cáo để soát |
 
 ## Nhật ký
 
 - **2026-12-15**: Xong 0.1, 0.2 (khung project, config, script gọi thử Gemini).
 - **2026-12-15**: Chọn cách A (văn bản hợp nhất). Tra cứu chưa thấy VBHN chính thức NĐ 168 + NĐ 238.
 - **2026-12-15**: Xong 0.3. Gọi Gemini thành công. `gemini-2.5-flash` báo 404 (không còn cấp cho người dùng mới), đổi sang `gemini-3.5-flash-lite`.
+- **2026-12-15**: Bước 1.1: PDF trên vanban.chinhphu.vn là bản scan. Tải bản Word từ Công báo (NĐ 168 gồm 2 phần: Điều 1–39 và 40–55; NĐ 238 có 21 Điều, 61 chỉ dẫn sửa đổi). Lỗi gặp: đổi đuôi .doc thành .docx không đổi định dạng, phải Save As.
+- **2026-12-15**: Xong 0.4, **hoàn thành Giai đoạn 0**. Push lên `github.com/LeQuocDung64/Chatbot_RAG` (nhánh `main`), đã kiểm tra không có `.env`. Ghi sổ tay lệnh vào `docs/COMMANDS.md`.
