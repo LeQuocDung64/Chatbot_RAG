@@ -4,3 +4,4 @@ google-genai>=1.0      # SDK chính thức mới của Gemini (import: from goog
 
 # Giai đoạn 1: đọc / ghi file Word
 python-docx>=1.1       # import: import docx
+langchain-text-splitters>=0.3  # cắt chunk (bước 1.4), chỉ phần splitter của LangChain
