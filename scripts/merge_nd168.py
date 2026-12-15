@@ -191,15 +191,8 @@ def verify(path) -> bool:
     return ok_dieu and not junk and not auto and not gaps
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--force", action="store_true", help="ghi đè file hợp nhất đã có")
-    args = parser.parse_args()
-
-    # Bảo vệ: file hợp nhất sẽ được SỬA TAY (Điều 1-18 của NĐ 238), chạy lại script sẽ xóa mất
-    if OUT.exists() and not args.force:
-        sys.exit(f"{OUT.name} đã tồn tại. Dùng --force nếu thật sự muốn ghi đè (mất các sửa tay).")
-
+def build_merged():
+    """Ghép p1 + p2 trong bộ nhớ (chưa lưu). Dùng chung cho main() và script kiểm toán."""
     doc1 = Document(P1)
     doc2 = Document(P2)
 
@@ -215,6 +208,19 @@ def main() -> None:
         sect_pr.addprevious(new_el)
 
     fixed = fix_auto_numbering(doc1)
+    return doc1, (removed1, removed2, blocks2, drawings, fixed)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--force", action="store_true", help="ghi đè file hợp nhất đã có")
+    args = parser.parse_args()
+
+    # Bảo vệ: file hợp nhất sẽ được SỬA TAY (Điều 1-18 của NĐ 238), chạy lại script sẽ xóa mất
+    if OUT.exists() and not args.force:
+        sys.exit(f"{OUT.name} đã tồn tại. Dùng --force nếu thật sự muốn ghi đè (mất các sửa tay).")
+
+    doc1, (removed1, removed2, blocks2, drawings, fixed) = build_merged()
     doc1.save(OUT)
 
     print(f"Đã bỏ ở phần 1: {removed1}")

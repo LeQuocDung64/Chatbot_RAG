@@ -93,8 +93,8 @@ Chatbot_RAG/
 - [x] 1.0 Chọn cách xử lý sửa đổi: **A, văn bản hợp nhất**
 - [x] 1.1a Tải bản Word chính thức từ Công báo (NĐ 168 phần 1 + 2, NĐ 238), ghi vào `data/SOURCES.md`
 - [x] 1.1b Ghép NĐ 168 phần 1 + 2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác Công báo (`scripts/merge_nd168.py`)
-- [ ] 1.1c Hợp nhất **thủ công** NĐ 238 Điều 1–18 (sửa/bổ sung nguyên đoạn) theo `docs/ND238_CHECKLIST.md`
-- [ ] 1.1d Viết `scripts/apply_phrase_changes.py`: áp dụng **tự động** Điều 19 (sửa cụm từ), in báo cáo số chỗ thay
+- [x] 1.1c Hợp nhất NĐ 238 Điều 1–18 (sửa/bổ sung nguyên đoạn) bằng `scripts/apply_nd238.py` (đổi từ làm tay sang script)
+- [x] 1.1d Áp dụng **tự động** Điều 19 (sửa cụm từ, bãi bỏ điểm) trong `scripts/apply_nd238.py`, in báo cáo từng vị trí
 - [ ] 1.2 `loader.py`: đọc PDF/DOCX ra text (so sánh `pypdf` và `pymupdf` với chữ tiếng Việt)
 - [ ] 1.3 `cleaner.py`: bỏ số trang, header/footer, chuẩn hóa Unicode NFC, nối dòng bị ngắt
 - [ ] 1.4 `chunker.py`: chunk theo số ký tự, lưu `chunks.jsonl` để xem bằng mắt
@@ -216,8 +216,9 @@ Chatbot_RAG/
 | Ngày | Quyết định | Lý do |
 |---|---|---|
 | 2026-12-15 | Dùng NĐ 168/2024 + NĐ 238/2026 (bản sửa đổi mới nhất) | Đảm bảo mức phạt đang có hiệu lực |
-| 2026-12-15 | Xử lý sửa đổi theo **cách A: văn bản hợp nhất**. Nếu chưa có bản hợp nhất chính thức thì **tự hợp nhất thủ công** (xem SOURCES.md) | Text đưa vào RAG chỉ chứa quy định đang có hiệu lực, chatbot không thể lấy nhầm mức phạt cũ |
-| 2026-12-15 | Hợp nhất NĐ 238 theo cách **thủ công + script**: Điều 1–18 làm tay, Điều 19 (17 chỉ dẫn sửa cụm từ) dùng script | Điều 19 chỉ cho thay cụm từ ở đúng điểm/khoản được liệt kê; Ctrl+H thay toàn văn bản dễ sửa nhầm; script in báo cáo để soát |
+| 2026-12-15 | Xử lý sửa đổi theo **cách A: văn bản hợp nhất**. Nếu chưa có bản hợp nhất chính thức thì **tự hợp nhất bằng script** (xem SOURCES.md) | Text đưa vào RAG chỉ chứa quy định đang có hiệu lực, chatbot không thể lấy nhầm mức phạt cũ |
+| 2026-12-15 | Đổi Điều 1–18 từ làm tay sang **script** (`apply_nd238.py`): 41 thao tác khai báo trong danh sách `OPS`, nội dung lấy thẳng từ file NĐ 238 | Không gõ lại nên không sai chính tả; mỗi thao tác tự kiểm tra nhãn/vị trí; làm lại được từ đầu bằng 2 lệnh |
+| 2026-12-15 | ~~Hợp nhất NĐ 238 theo cách thủ công + script~~ → **Chỉ dùng script** cho mọi bước xử lý văn bản luật (ghép, áp dụng sửa đổi, kiểm toán). Word **chỉ để đọc, đối chiếu**, không sửa trực tiếp `hop-nhat-nd-168.docx`. Phát hiện sai thì sửa trong script rồi chạy lại 3 lệnh | Trộn tay + script thì khi có lỗi không biết lỗi từ đâu. Script: làm lại được, mọi thay đổi có trong code, `audit_nd238.py` bắt được cả chỗ vá tay |
 
 ## Nhật ký
 
@@ -226,5 +227,7 @@ Chatbot_RAG/
 - **2026-12-15**: Xong 0.3. Gọi Gemini thành công. `gemini-2.5-flash` báo 404 (không còn cấp cho người dùng mới), đổi sang `gemini-3.5-flash-lite`.
 - **2026-12-15**: Bước 1.1: PDF trên vanban.chinhphu.vn là bản scan. Tải bản Word từ Công báo (NĐ 168 gồm 2 phần: Điều 1–39 và 40–55; NĐ 238 có 21 Điều, 61 chỉ dẫn sửa đổi). Lỗi gặp: đổi đuôi .doc thành .docx không đổi định dạng, phải Save As.
 - **2026-12-15**: Xong 1.1b bằng `scripts/merge_nd168.py`. Chỗ cắt giữa 2 số Công báo nằm **giữa Điều 39** (phần 2 bắt đầu từ khoản 3). Kết quả: 1362 đoạn, đủ Điều 1–55, Điều 39 đủ khoản 1–10, 0 dòng rác.
+- **2026-12-15**: Xong 1.1d, **hoàn thành bước 1.1** (file hợp nhất NĐ 168 + NĐ 238 đầy đủ). Điều 19: 17 chỉ dẫn sửa cụm từ tại 52 vị trí + bãi bỏ 4 điểm (khoản 17 Điều 32), tổng 57 đoạn. File cuối: 1377 đoạn, 102 đoạn có ghi chú nguồn NĐ 238, cấu trúc đạt. Bẫy đã xử lý: so khớp không phân biệt hoa thường ("Trung ương"), khoảng trắng linh hoạt (NBSP, 2 dấu cách), tách ghi chú nguồn trước khi tìm cụm từ. **Nguyên tắc: không thêm / xóa / sửa câu chữ luật ngoài đúng chỉ dẫn của NĐ 238**. Không tự dọn dấu câu, kể cả khi bỏ cụm từ làm câu đọc hơi lạ (ví dụ "biển số xe; theo quy định" ở điểm b khoản 7 Điều 32 giữ đúng như NĐ 238 để lại). Kiểm toán bằng `scripts/audit_nd238.py`: so từng đoạn với bản gốc, 1229 không đổi, 92 nguyên văn NĐ 238, 52 sửa cụm từ, 4 bãi bỏ, 77 đoạn bị thay; **0 thay đổi không có căn cứ**. Lưu ý cho giai đoạn 2: Điều 21 NĐ 238 (chuyển tiếp) — vi phạm xảy ra **trước 15/8/2026** áp dụng quy định cũ.
+- **2026-12-15**: Xong 1.1c. `apply_nd238.py` áp dụng 41/41 thao tác (thay điểm/khoản, chèn khoản 1a, 3a, 8a, 9a, điểm n, k1..., thay nguyên Điều 42, 43, 44, sửa đoạn thứ hai điểm a khoản 3 Điều 50). 46 đoạn có ghi chú nguồn NĐ 238; 1377 đoạn; cấu trúc đạt. Có chặn chạy 2 lần.
 - **2026-12-15**: Kiểm tra file hợp nhất, phát hiện khoản 1 Điều 46 dùng **đánh số tự động** của Word (số "1." không có trong text). Script thêm `fix_auto_numbering`, và `verify` kiểm tra thêm: không còn số tự động, khoản liên tục. Ghi chú cho các bước sau: Điều 52 chứa **đoạn trích sửa NĐ 100** (mở đầu `“`), chunker phải bỏ qua khi đọc số khoản/điểm; 11 từ không ở dạng Unicode NFC và 360 ký tự NBSP sẽ xử lý ở bước 1.3 (làm sạch).
 - **2026-12-15**: Xong 0.4, **hoàn thành Giai đoạn 0**. Push lên `github.com/LeQuocDung64/Chatbot_RAG` (nhánh `main`), đã kiểm tra không có `.env`. Ghi sổ tay lệnh vào `docs/COMMANDS.md`.

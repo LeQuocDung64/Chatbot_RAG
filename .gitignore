@@ -20,3 +20,6 @@ data/processed/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Sổ tay lệnh cá nhân, chỉ giữ trên máy
+docs/COMMANDS.md

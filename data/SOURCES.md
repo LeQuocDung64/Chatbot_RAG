@@ -38,20 +38,30 @@ Chỉ file số 3 được đưa vào pipeline RAG.
 
 Tra cứu ngày 15/12/2026: **chưa có văn bản hợp nhất (VBHN) chính thức** của NĐ 168 + NĐ 238
 (đã tìm trên Công báo; Công báo có mục "Văn bản hợp nhất" nhưng chưa có VBHN cho NĐ 168).
-→ **Tự hợp nhất thủ công** theo quy trình dưới.
+→ **Tự hợp nhất, chỉ bằng script** (không sửa tay).
 
-### Quy trình tự hợp nhất thủ công
-1. ~~Ghép p1 + p2~~ → đã làm bằng `scripts/merge_nd168.py`. **Không chạy lại với `--force`** sau khi đã sửa tay, vì sẽ mất hết các sửa đổi.
-2. Đọc NĐ 238 từng mục "sửa đổi / bổ sung / bãi bỏ ... Điều X".
-3. Thay đổi tương ứng trong file hợp nhất:
-   - **sửa đổi**: thay đoạn cũ bằng đoạn mới;
-   - **bổ sung**: chèn vào đúng vị trí (ví dụ khoản 8a nằm sau khoản 8);
-   - **bãi bỏ**: xóa đoạn, ghi "(đã bãi bỏ)".
-4. Ghi mỗi thay đổi vào bảng nhật ký dưới đây, để sau này kiểm tra lại và viết test giai đoạn 5.
+### Trạng thái (15/12/2026)
+- Ghép p1 + p2: `scripts/merge_nd168.py` ✅
+- NĐ 238 Điều 1–18: `scripts/apply_nd238.py` ✅ (41 thao tác, 46 ghi chú nguồn)
+- NĐ 238 Điều 19 (sửa cụm từ + bãi bỏ điểm): `scripts/apply_nd238.py` ✅ (57 đoạn)
+- **File hợp nhất hoàn chỉnh**: `hop-nhat-nd-168.docx`: 1377 đoạn, 102 đoạn có ghi chú nguồn NĐ 238
+- Không đưa vào file hợp nhất: Điều 20 (hiệu lực 15/8/2026) và Điều 21 (chuyển tiếp) của NĐ 238. Ghi nhớ cho chatbot: vi phạm **xảy ra và kết thúc trước 15/8/2026** thì áp dụng quy định cũ.
 
-| Điều/Khoản trong NĐ 168 | Loại thay đổi | Căn cứ (điều/khoản trong NĐ 238) | Đã kiểm tra |
-|---|---|---|---|
-| | | | |
+**Nguyên tắc:** file hợp nhất chỉ được khác văn bản gốc ở đúng những chỗ NĐ 238 chỉ dẫn. Không thêm, xóa, sửa câu chữ luật theo ý mình, kể cả dấu câu. Chỉ được thêm ghi chú nguồn "(Được ... Nghị định số 238/2026/NĐ-CP)".
+
+**Tạo lại file hợp nhất từ đầu và kiểm toán (3 lệnh):**
+```powershell
+python -m scripts.merge_nd168 --force
+python -m scripts.apply_nd238
+python -m scripts.audit_nd238
+```
+Lệnh cuối phải in "KIỂM TOÁN ĐẠT". Nếu báo "KHÔNG CÓ CĂN CỨ" thì file có chỗ sửa sai, không được dùng.
+
+### Quy tắc: chỉ dùng script
+- **Không sửa tay** `hop-nhat-nd-168.docx`. Mở bằng Word chỉ để đọc, đối chiếu. Nếu lỡ lưu trong Word thì chạy lại 3 lệnh trên.
+- Phát hiện sai → sửa trong script (`OPS`, `PHRASE_OPS`, `REPEALS` trong `apply_nd238.py`) → chạy lại 3 lệnh.
+- Có nghị định mới sửa đổi NĐ 168 → viết script `apply_<số>.py` theo cùng cách, thêm vào chuỗi lệnh, mở rộng kiểm toán.
+- Nhật ký thay đổi chính là danh sách thao tác trong script, kèm báo cáo khi chạy, không ghi tay.
 
 ## Checklist kiểm tra file
 
@@ -59,5 +69,5 @@ Tra cứu ngày 15/12/2026: **chưa có văn bản hợp nhất (VBHN) chính th
 - [x] File Word từ Công báo: mở được, là `.docx` thật (magic bytes `50 4B 03 04`)
 - [x] NĐ 168 đủ 2 phần: p1 = Điều 1–39, p2 = Điều 40–55, liên tục, không thiếu Điều nào
 - [x] Ghép p1 + p2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác của Công báo: `python -m scripts.merge_nd168` (đã chạy, kiểm tra đạt)
-- [ ] Hợp nhất NĐ 238: xem checklist [docs/ND238_CHECKLIST.md](../docs/ND238_CHECKLIST.md) (61 chỉ dẫn)
+- [x] Hợp nhất NĐ 238 (`apply_nd238`, kiểm toán `audit_nd238` đạt): xem checklist [docs/ND238_CHECKLIST.md](../docs/ND238_CHECKLIST.md) (61 chỉ dẫn)
 - [ ] Có văn bản nào **mới hơn** NĐ 238 sửa đổi NĐ 168 không?
