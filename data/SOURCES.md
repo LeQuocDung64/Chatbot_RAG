@@ -41,7 +41,7 @@ Tra cứu ngày 15/12/2026: **chưa có văn bản hợp nhất (VBHN) chính th
 → **Tự hợp nhất thủ công** theo quy trình dưới.
 
 ### Quy trình tự hợp nhất thủ công
-1. Mở `nd-168-2024-p1.docx`, copy toàn bộ phần 2 (`p2`) dán nối vào cuối, lưu thành `hop-nhat-nd-168.docx`.
+1. ~~Ghép p1 + p2~~ → đã làm bằng `scripts/merge_nd168.py`. **Không chạy lại với `--force`** sau khi đã sửa tay, vì sẽ mất hết các sửa đổi.
 2. Đọc NĐ 238 từng mục "sửa đổi / bổ sung / bãi bỏ ... Điều X".
 3. Thay đổi tương ứng trong file hợp nhất:
    - **sửa đổi**: thay đoạn cũ bằng đoạn mới;
@@ -58,6 +58,6 @@ Tra cứu ngày 15/12/2026: **chưa có văn bản hợp nhất (VBHN) chính th
 - [x] PDF ký số trên vanban.chinhphu.vn có lớp chữ không? → **Không** (bản scan)
 - [x] File Word từ Công báo: mở được, là `.docx` thật (magic bytes `50 4B 03 04`)
 - [x] NĐ 168 đủ 2 phần: p1 = Điều 1–39, p2 = Điều 40–55, liên tục, không thiếu Điều nào
-- [ ] Ghép p1 + p2 thành 1 file, bỏ dòng rác của Công báo ("(Xem tiếp Công báo số 77 + 78)", "(Tiếp theo Công báo số 75 + 76)", tiêu đề "VĂN BẢN QUY PHẠM PHÁP LUẬT")
+- [x] Ghép p1 + p2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác của Công báo: `python -m scripts.merge_nd168` (đã chạy, kiểm tra đạt)
 - [ ] Hợp nhất NĐ 238: xem checklist [docs/ND238_CHECKLIST.md](../docs/ND238_CHECKLIST.md) (61 chỉ dẫn)
 - [ ] Có văn bản nào **mới hơn** NĐ 238 sửa đổi NĐ 168 không?

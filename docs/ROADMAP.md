@@ -92,7 +92,7 @@ Chatbot_RAG/
 
 - [x] 1.0 Chọn cách xử lý sửa đổi: **A, văn bản hợp nhất**
 - [x] 1.1a Tải bản Word chính thức từ Công báo (NĐ 168 phần 1 + 2, NĐ 238), ghi vào `data/SOURCES.md`
-- [ ] 1.1b Ghép NĐ 168 phần 1 + 2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác Công báo
+- [x] 1.1b Ghép NĐ 168 phần 1 + 2 thành `hop-nhat-nd-168.docx`, bỏ dòng rác Công báo (`scripts/merge_nd168.py`)
 - [ ] 1.1c Hợp nhất **thủ công** NĐ 238 Điều 1–18 (sửa/bổ sung nguyên đoạn) theo `docs/ND238_CHECKLIST.md`
 - [ ] 1.1d Viết `scripts/apply_phrase_changes.py`: áp dụng **tự động** Điều 19 (sửa cụm từ), in báo cáo số chỗ thay
 - [ ] 1.2 `loader.py`: đọc PDF/DOCX ra text (so sánh `pypdf` và `pymupdf` với chữ tiếng Việt)
@@ -225,4 +225,6 @@ Chatbot_RAG/
 - **2026-12-15**: Chọn cách A (văn bản hợp nhất). Tra cứu chưa thấy VBHN chính thức NĐ 168 + NĐ 238.
 - **2026-12-15**: Xong 0.3. Gọi Gemini thành công. `gemini-2.5-flash` báo 404 (không còn cấp cho người dùng mới), đổi sang `gemini-3.5-flash-lite`.
 - **2026-12-15**: Bước 1.1: PDF trên vanban.chinhphu.vn là bản scan. Tải bản Word từ Công báo (NĐ 168 gồm 2 phần: Điều 1–39 và 40–55; NĐ 238 có 21 Điều, 61 chỉ dẫn sửa đổi). Lỗi gặp: đổi đuôi .doc thành .docx không đổi định dạng, phải Save As.
+- **2026-12-15**: Xong 1.1b bằng `scripts/merge_nd168.py`. Chỗ cắt giữa 2 số Công báo nằm **giữa Điều 39** (phần 2 bắt đầu từ khoản 3). Kết quả: 1362 đoạn, đủ Điều 1–55, Điều 39 đủ khoản 1–10, 0 dòng rác.
+- **2026-12-15**: Kiểm tra file hợp nhất, phát hiện khoản 1 Điều 46 dùng **đánh số tự động** của Word (số "1." không có trong text). Script thêm `fix_auto_numbering`, và `verify` kiểm tra thêm: không còn số tự động, khoản liên tục. Ghi chú cho các bước sau: Điều 52 chứa **đoạn trích sửa NĐ 100** (mở đầu `“`), chunker phải bỏ qua khi đọc số khoản/điểm; 11 từ không ở dạng Unicode NFC và 360 ký tự NBSP sẽ xử lý ở bước 1.3 (làm sạch).
 - **2026-12-15**: Xong 0.4, **hoàn thành Giai đoạn 0**. Push lên `github.com/LeQuocDung64/Chatbot_RAG` (nhánh `main`), đã kiểm tra không có `.env`. Ghi sổ tay lệnh vào `docs/COMMANDS.md`.

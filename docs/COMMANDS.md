@@ -36,6 +36,12 @@
 - Key lộ ở bất kỳ đâu ngoài `.env` (chat, ảnh chụp, file khác) thì coi như đã lộ: vào AI Studio xóa key cũ và tạo key mới.
 - Chạy bằng `python -m scripts.xxx` từ thư mục gốc, **không** dùng `python scripts/xxx.py`. Kiểu sau làm Python không tìm thấy package `src`.
 
+### Xử lý dữ liệu luật
+| Lệnh | Ý nghĩa |
+|---|---|
+| `python -m scripts.merge_nd168` | Ghép NĐ 168 phần 1 + 2 → `data/raw/hop-nhat-nd-168.docx`, tự kiểm tra đủ Điều 1–55 |
+| `python -m scripts.merge_nd168 --force` | Ghi đè file hợp nhất. **Mất hết sửa tay**, chỉ dùng khi muốn làm lại từ đầu |
+
 ---
 
 ## 3. Git (dòng lệnh)
@@ -93,6 +99,7 @@
 | Sourcetree: `Cannot Clone Into Non-Empty Folder` | Dùng **Clone** (GitHub → máy) trong khi code đã có trên máy | Dùng **Add** + `git init` + push (máy → GitHub) |
 | PDF không copy được chữ | PDF ký số trên vanban.chinhphu.vn là **bản scan** (mỗi trang 1 ảnh) | Lấy bản Word trên **Công báo** (congbao.chinhphu.vn) |
 | File `.docx` thực chất vẫn là `.doc` | Chỉ **đổi đuôi** file, không đổi định dạng (magic bytes vẫn `D0 CF 11 E0`) | Mở bằng Word → **Save As → Word Document (.docx)** |
+| Khoản 1 Điều 46 mất số "1." khi đọc bằng Python | Word dùng **đánh số tự động**: số chỉ hiện trên màn hình, không nằm trong text | Script `fix_auto_numbering` đổi thành số gõ tay. Khi dán vào Word luôn chọn **Keep Text Only** |
 | Tác giả commit hiện `YONG\PC` | Chưa cấu hình `user.name`, Git lấy tên máy | `git config --global user.name "..."`, rồi mở lại tab Sourcetree |
 
 **Đọc traceback:** xem **dòng cuối cùng** (lỗi gì) và **dòng thuộc code của mình** (lỗi ở đâu). Các dòng trong `site-packages` là bên trong thư viện, thường bỏ qua.
