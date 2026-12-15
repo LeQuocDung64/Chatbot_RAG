@@ -10,8 +10,10 @@ Vì sao dùng script thay vì copy-paste trong Word?
 """
 import argparse
 import copy
+import io
 import re
 import sys
+import zipfile
 
 from docx import Document
 from docx.oxml.ns import qn
@@ -191,6 +193,25 @@ def verify(path) -> bool:
     return ok_dieu and not junk and not auto and not gaps
 
 
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+
+
+def save_stable(doc, path) -> None:
+    """Lưu .docx sao cho chạy lại nhiều lần ra file GIỐNG NHAU TỪNG BYTE.
+
+    doc.save() ghi giờ hiện tại vào từng mục của file zip -> nội dung y hệt nhưng git vẫn báo
+    "đã sửa". Ở đây ghi ra bộ nhớ, rồi đóng gói lại zip với một mốc giờ cố định.
+    """
+    buf = io.BytesIO()
+    doc.save(buf)
+    src = zipfile.ZipFile(buf)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+        for info in src.infolist():
+            fixed = zipfile.ZipInfo(info.filename, date_time=FIXED_TIME)
+            fixed.compress_type = zipfile.ZIP_DEFLATED
+            out.writestr(fixed, src.read(info.filename))
+
+
 def build_merged():
     """Ghép p1 + p2 trong bộ nhớ (chưa lưu). Dùng chung cho main() và script kiểm toán."""
     doc1 = Document(P1)
@@ -221,7 +242,7 @@ def main() -> None:
         sys.exit(f"{OUT.name} đã tồn tại. Dùng --force nếu thật sự muốn ghi đè (mất các sửa tay).")
 
     doc1, (removed1, removed2, blocks2, drawings, fixed) = build_merged()
-    doc1.save(OUT)
+    save_stable(doc1, OUT)
 
     print(f"Đã bỏ ở phần 1: {removed1}")
     print(f"Đã bỏ ở phần 2: {[t[:60] for t in removed2]}")

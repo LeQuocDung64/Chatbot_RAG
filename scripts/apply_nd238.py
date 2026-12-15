@@ -29,7 +29,7 @@ from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-from scripts.merge_nd168 import verify
+from scripts.merge_nd168 import save_stable, verify
 from src.config import RAW_DIR
 
 SRC = RAW_DIR / "nd-238-2026.docx"
@@ -482,7 +482,7 @@ def main() -> None:
         sys.exit(f"\n{errors} thao tác lỗi -> KHÔNG lưu file.")
 
     out = args.out or TARGET
-    doc.save(out)
+    save_stable(doc, out)
     notes = sum(NOTE_MARK in p.text for p in Document(out).paragraphs)
     print(f"\nĐã lưu: {out}")
     print(f"Số đoạn có ghi chú NĐ 238: {notes}\n")
