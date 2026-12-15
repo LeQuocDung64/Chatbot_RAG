@@ -11,3 +11,6 @@ langchain-text-splitters>=0.3  # cắt chunk (bước 1.4), chỉ phần splitte
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 torch>=2.4
 sentence-transformers>=3.0     # nạp bge-m3 từ Hugging Face, encode văn bản thành vector
+
+# Bước 1.6: vector database lưu trên đĩa (thư mục vectorstore/)
+chromadb>=1.0
