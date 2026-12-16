@@ -18,5 +18,10 @@ chromadb>=1.0
 # Bước 2.3: khuôn JSON cho câu trả lời của Gemini (đã có sẵn vì google-genai cần, ghi rõ vì code import trực tiếp)
 pydantic>=2.0
 
+# Giai đoạn 3: API (httpx: TestClient của FastAPI cần)
+fastapi>=0.115
+uvicorn>=0.30
+httpx>=0.27
+
 # Bước 2.8: unit test (python -X utf8 -m pytest)
 pytest>=8.0
