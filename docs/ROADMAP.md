@@ -142,7 +142,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ## Giai đoạn 3: Backend FastAPI (~2–3 ngày)
 
-- [ ] 3.1 `schemas.py`: `AskRequest {question, top_k?}`, `AskResponse {answer, citations, sources, latency_ms}`
+- [x] 3.1 `schemas.py`: `AskRequest {question, top_k?}`, `AskResponse {answer, citations, sources, latency_ms}`: `src/api/schemas.py` (Pydantic): `AskRequest` (câu hỏi 3–500 ký tự, gộp khoảng trắng; `top_k` 1–10, mặc định 5), `AskResponse` (+ `refused`, `retrieved`, `llm_skipped`, `not_found`, `unverified`, `blocked`), `Source`, `Retrieved`, `Latency`, `Health`, `ErrorDetail`; 11 test trong `tests/test_api_schemas.py`
 - [ ] 3.2 `main.py`: `POST /ask`, `GET /health`
 - [ ] 3.3 Nạp embedding model + ChromaDB **một lần khi khởi động** (lifespan), không nạp lại mỗi request
 - [ ] 3.4 Xử lý lỗi: Gemini timeout / hết quota thì trả mã lỗi rõ ràng
