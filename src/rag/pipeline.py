@@ -69,6 +69,8 @@ class Hit:
     cau_dan_vi_tri: str = ""
     cau_dan: str = ""
     hieu_luc: list = field(default_factory=list)
+    khoan: list = field(default_factory=list)   # các khoản có trong chunk (metadata 2.1)
+    diem: list = field(default_factory=list)    # các điểm có trong chunk (metadata 2.1)
 
 # câu trả lời, các chunk đã đưa vào, thời gian từng bước, chunk Gemini đã dùng + vị trí đã trích (2.3)
 @dataclass
@@ -82,6 +84,8 @@ class Answer:
     llm_skipped: bool = False                       # True: dưới ngưỡng MIN_SCORE, không gọi Gemini (2.4)
     sources: list = field(default_factory=list)     # nguyên văn luật của từng citation (2.5)
     not_found: list = field(default_factory=list)   # citation không tra được trong văn bản (2.5)
+    unverified: list = field(default_factory=list)  # citation không phải vị trí có mặt trong chunk đã đưa (2.6, cảnh báo)
+    blocked: list = field(default_factory=list)     # vị trí trong câu trả lời không hề có trong tài liệu (2.6, đã chặn)
 
     # True nếu câu trả lời là câu từ chối cố định
     @property
@@ -93,6 +97,7 @@ class Answer:
         return {"question": self.question, "answer": self.answer, "refused": self.refused,
                 "used": self.used, "citations": self.citations, "llm_skipped": self.llm_skipped,
                 "sources": self.sources, "not_found": self.not_found,
+                "unverified": self.unverified, "blocked": self.blocked,
                 "timings": self.timings}
 
 
@@ -126,7 +131,9 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
                         sua_doi=json.loads(meta["sua_doi"]),
                         cau_dan_vi_tri=meta.get("cau_dan_vi_tri", ""),   # index cũ (1.6) chưa có
                         cau_dan=meta.get("cau_dan", ""),
-                        hieu_luc=json.loads(meta.get("hieu_luc", "[]"))))   # bước 2.0d
+                        hieu_luc=json.loads(meta.get("hieu_luc", "[]")),    # bước 2.0d
+                        khoan=json.loads(meta.get("khoan", "[]")),
+                        diem=json.loads(meta.get("diem", "[]"))))
     return hits
 
 
@@ -212,6 +219,46 @@ def source_texts(citations: list[str], hits: list[Hit]) -> tuple[list[dict], lis
     return sources, not_found
 
 
+# Bước 2.6: vị trí "điểm a, điểm b khoản 2 Điều 6" / "khoản 4 Điều 53" / "Điều 7" trong một đoạn chữ
+POS_RE = re.compile(r"((?:điểm [a-zđ]+(?:, | và | hoặc )?)+ )?(?:khoản (\d+[a-zđ]?) )?Điều (\d+)")
+
+
+# Tách mọi vị trí trong đoạn chữ -> tập khóa, kèm cả cấp cha ("điểm h khoản 2 Điều 7" -> + "khoản 2 Điều 7", "Điều 7")
+def positions(text: str) -> set[str]:
+    out = set()
+    for m in POS_RE.finditer(text):
+        dieu = f"Điều {m[3]}"
+        out.add(dieu)
+        if m[2]:
+            out.add(f"khoản {m[2]} {dieu}")
+            for d in re.findall(r"điểm ([a-zđ]+)", m[1] or ""):
+                out.add(f"điểm {d} khoản {m[2]} {dieu}")
+    return out
+
+
+# Thêm cấp cha cho vị trí có sẵn trong metadata chunk
+def with_parents(keys) -> set[str]:
+    out = set()
+    for k in keys:
+        out |= positions(k)
+    return out
+
+
+# Kiểm tra trích dẫn: (vị trí bịa - không có trong tài liệu, citation chưa kiểm chứng - không phải vị trí có trong chunk)
+def check_citations(answer: str, citations: list[str], hits: list[Hit], prompt: str) -> tuple[list, list]:
+    structural = with_parents([*(p for h in hits for p in h.diem + h.khoan),
+                               *(f"Điều {d}" for h in hits for d in h.tieu_de_dieu)])
+    allowed = structural | positions(prompt)     # cả vị trí được nhắc tới trong chữ tài liệu / dòng ghi chú
+    blocked = sorted(positions(answer + "\n" + "\n".join(citations)) - allowed)
+    unverified = []
+    for c in citations:
+        if "Nghị định" in c and "168/2024" not in c:   # vị trí của văn bản khác: không đòi có trong chunk
+            continue
+        if positions(c) - structural:   # có vị trí (kể cả cấp cha) không nằm trong chunk đã đưa
+            unverified.append(c)
+    return blocked, unverified
+
+
 # Tạo client Gemini 1 lần
 @lru_cache(maxsize=1)
 def get_client():
@@ -252,8 +299,12 @@ def ask(question: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> Answer:
     used = [] if answer == NO_INFO else \
         list(dict.fromkeys(hits[i - 1].chunk_id for i in out.used if 1 <= i <= len(hits)))
     citations = [] if answer == NO_INFO else list(dict.fromkeys(c.strip() for c in out.citations if c.strip()))
+    blocked, unverified = check_citations(answer, citations, hits, prompt)   # bước 2.6
+    if blocked:   # có vị trí bịa -> không đưa câu trả lời ra, từ chối
+        answer, used, citations, unverified = NO_INFO, [], [], []
     sources, not_found = source_texts(citations, hits)   # bước 2.5: nguyên văn luật, không qua Gemini
     return Answer(question, answer, hits,
                   {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": round((t2 - t1) * 1000),
                    "prompt_chars": len(prompt)},
-                  used=used, citations=citations, sources=sources, not_found=not_found)
+                  used=used, citations=citations, sources=sources, not_found=not_found,
+                  unverified=unverified, blocked=blocked)

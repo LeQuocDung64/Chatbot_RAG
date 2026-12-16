@@ -11,6 +11,10 @@ from src.rag.pipeline import LOAI_TEXT, MIN_SCORE, TOP_K, Answer, ask, collectio
 # In câu trả lời, danh sách nguồn kèm điểm và thời gian ra terminal
 def show(a: Answer, show_context: bool) -> None:
     print(f"\nTrả lời:\n{a.answer}")
+    if a.blocked:   # bước 2.6
+        print(f"(Đã chặn câu trả lời của Gemini: trích vị trí không có trong tài liệu: {'; '.join(a.blocked)})")
+    if a.unverified:
+        print(f"⚠ Trích dẫn chưa kiểm chứng (không phải vị trí có trong các đoạn luật đã tìm): {'; '.join(a.unverified)}")
     if a.llm_skipped:   # bước 2.4
         print(f"(Không gọi Gemini: chunk giống nhất chỉ đạt {a.hits[0].score:.3f} < ngưỡng {MIN_SCORE})")
     if a.citations:

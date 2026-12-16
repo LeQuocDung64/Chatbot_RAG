@@ -88,6 +88,9 @@ def grade(case: Case, a) -> list[str]:
         errs.append("không có nguyên văn luật đi kèm")
     if a.not_found:
         errs.append(f"trích dẫn không tra được nguyên văn: {a.not_found}")
+    # Bước 2.6: không có trích dẫn chưa kiểm chứng
+    if a.unverified:
+        errs.append(f"trích dẫn chưa kiểm chứng: {a.unverified}")
     return errs
 
 
@@ -101,6 +104,7 @@ def main() -> None:
         errs = grade(case, a)
         passed += not errs
         skip = f" [không gọi Gemini, top-1 {a.hits[0].score:.3f}]" if a.llm_skipped else ""
+        skip += f" [bị chặn 2.6: trích {a.blocked}]" if a.blocked else ""   # từ chối do bộ kiểm tra trích dẫn
         print(f"\n[{i:02}] {'ĐẠT ' if not errs else 'TRƯỢT'} ({case.expect}) {case.question}{skip}")
         print("     " + a.answer.strip().replace("\n", "\n     ")[:600])
         for e in errs:
