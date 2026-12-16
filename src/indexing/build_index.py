@@ -12,10 +12,10 @@ from pathlib import Path
 
 import numpy as np
 
-from src.config import EMBEDDING_MODEL, ROOT_DIR, VECTORSTORE_DIR
+from src.config import EMBEDDING_MODEL, RAW_DIR, ROOT_DIR, VECTORSTORE_DIR
 from src.indexing.embedder import embed_documents, embed_query
 from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE, block_line, check, make_chunks
-from src.ingest.cleaner import clean_blocks
+from src.ingest.cleaner import clean_blocks, normalize
 from src.ingest.loader import SOURCE_DOCX, load_docx
 from src.ingest.structure import KHOAN_RE, tag_blocks
 
@@ -171,6 +171,33 @@ def law_text_map(blocks) -> dict:
     return out
 
 
+# Bước 2.7: quy định chuyển tiếp của NĐ 238 (Điều 21) + ngày hiệu lực (khoản 1 Điều 20), đọc thẳng từ file NĐ 238
+ND238_DOCX = RAW_DIR / "nd-238-2026.docx"
+TRANSITION_FILE = VECTORSTORE_DIR / "transition.json"
+EFFECTIVE_RE = re.compile(r"có hiệu lực thi hành từ ngày (\d{1,2}) tháng (\d{1,2}) năm (\d{4})")
+
+
+# Đọc Điều "Điều khoản chuyển tiếp" và ngày hiệu lực của NĐ 238 -> dict nguyên văn (rỗng nếu thiếu file)
+def transition_rule(docx_path: Path = ND238_DOCX) -> dict:
+    from docx import Document
+    if not docx_path.exists():
+        return {}
+    paras = [t for t in (normalize(p.text) for p in Document(str(docx_path)).paragraphs) if t]
+    head = next((i for i, t in enumerate(paras) if re.match(r"^Điều \d+\. Điều khoản chuyển tiếp", t)), None)
+    # Ngày hiệu lực: đoạn đầu tiên SAU tiêu đề "Điều N. Hiệu lực thi hành" của chính NĐ 238
+    # (bỏ đoạn trích trong ngoặc kép - đó là câu chữ NĐ 238 viết lại cho Điều 53 NĐ 168, có ngày khác)
+    hl = next((i for i, t in enumerate(paras) if re.match(r"^Điều \d+\. Hiệu lực thi hành", t)), None)
+    eff = next((paras[i] for i in range(hl + 1, len(paras)) if not paras[i].startswith(("\"", "“"))
+                and EFFECTIVE_RE.search(paras[i])), None) if hl is not None else None
+    if head is None or eff is None:
+        return {}
+    end = next((i for i in range(head + 1, len(paras)) if re.match(r"^Điều \d+\.", paras[i])), len(paras))
+    m = EFFECTIVE_RE.search(eff)
+    return {"van_ban": "Nghị định số 238/2026/NĐ-CP", "vi_tri": paras[head].split(".")[0],
+            "nguyen_van": paras[head + 1:end], "hieu_luc_tu": f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}",
+            "hieu_luc_nguyen_van": eff}
+
+
 # "Nghị định 168/2024/NĐ-CP (hợp nhất ...)" -> "Nghị định 168/2024/NĐ-CP"
 VAN_BAN_RE = re.compile(r"^(Nghị định (?:số )?\d+/\d{4}/NĐ-CP)")
 
@@ -280,6 +307,10 @@ def build() -> tuple[list, np.ndarray, list, list]:
     law = law_text_map(blocks)
     LAW_TEXT_FILE.write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
     print(f"Đã ghi bảng tra nguyên văn: {len(law)} vị trí -> {LAW_TEXT_FILE.name}")
+    tr = transition_rule()
+    TRANSITION_FILE.write_text(json.dumps(tr, ensure_ascii=False), encoding="utf-8")
+    print(f"Quy định chuyển tiếp: {tr.get('vi_tri', 'KHÔNG TÌM THẤY')} {tr.get('van_ban', '')}, "
+          f"NĐ 238 có hiệu lực từ {tr.get('hieu_luc_tu', '?')} -> {TRANSITION_FILE.name}")
     return chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems
 
 
@@ -339,6 +370,14 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lu
         problems.append("bảng tra nguyên văn có dòng không phải nguyên văn khối luật")
     if not {"điểm h khoản 2 Điều 7", "khoản 2 Điều 7", "khoản 1 Điều 53"} <= law.keys():
         problems.append("bảng tra nguyên văn thiếu vị trí mẫu")
+    # Bước 2.7: quy định chuyển tiếp đọc lại đúng, ngày đọc ra có trong câu luật gốc
+    tr = json.loads(TRANSITION_FILE.read_text(encoding="utf-8"))
+    if not tr or tr != transition_rule():
+        problems.append("quy định chuyển tiếp NĐ 238 thiếu hoặc đọc lại không khớp")
+    else:   # đọc lại ngày từ nguyên văn, so theo số (văn bản viết "tháng 8", không phải "tháng 08")
+        m = EFFECTIVE_RE.search(tr["hieu_luc_nguyen_van"])
+        if not m or f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}" != tr["hieu_luc_tu"] or tr["hieu_luc_tu"] != "2026-08-15":
+            problems.append("ngày hiệu lực NĐ 238 không khớp nguyên văn")
 
     # 2) Top 5 tìm qua Chroma phải trùng với tính tay (vecs @ q).
     for q in ["Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "Ô tô vượt đèn đỏ bị phạt thế nào?"]:

@@ -10,7 +10,7 @@ from functools import lru_cache
 from pydantic import BaseModel
 
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
-from src.indexing.build_index import LAW_TEXT_FILE, VAN_BAN_RE, get_collection, stale_reasons
+from src.indexing.build_index import LAW_TEXT_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
@@ -45,7 +45,19 @@ Quy tắc:
 7. Trả lời ngắn gọn bằng tiếng Việt.
 8. Trả về JSON: "answer" = câu trả lời; "used" = số thứ tự các TÀI LIỆU [i] đã dùng để trả lời;
    "citations" = các điểm/khoản/Điều đã trích trong answer (dạng "điểm h khoản 2 Điều 7").
-   Nếu từ chối: answer = "{NO_INFO}", used = [], citations = []."""
+   Nếu từ chối: answer = "{NO_INFO}", used = [], citations = [].
+9. Tài liệu có phần "QUY ĐỊNH CHUYỂN TIẾP": nội dung có ghi chú "sửa đổi / bổ sung bởi ... Nghị định số 238/2026/NĐ-CP"
+   là nội dung ĐÃ SỬA, áp dụng cho vi phạm từ ngày Nghị định 238 có hiệu lực. Nếu câu hỏi nói vi phạm xảy ra TRƯỚC ngày đó
+   và câu trả lời dùng nội dung đã sửa: câu đầu nói rõ theo Điều 21 Nghị định số 238/2026/NĐ-CP thì áp dụng nghị định đang
+   có hiệu lực tại thời điểm vi phạm; tài liệu chỉ có nội dung sau sửa đổi nên KHÔNG khẳng định mức phạt đó áp dụng cho vi phạm này.
+   Điều 21 Nghị định số 238/2026/NĐ-CP không chia khoản: trích đúng "Điều 21 Nghị định số 238/2026/NĐ-CP", không thêm khoản.
+   Viết: "Vi phạm xảy ra trước 15/08/2026 nên theo Điều 21 Nghị định số 238/2026/NĐ-CP, áp dụng nghị định đang có hiệu lực
+   tại thời điểm vi phạm. Quy định hiện hành (điểm ... khoản ... Điều ... Nghị định 168/2024/NĐ-CP, đã sửa bởi Nghị định
+   238) là ...". Nếu câu hỏi không nói thời điểm vi phạm thì KHÔNG cần nhắc quy định chuyển tiếp."""
+
+# Câu hỏi có nhắc thời điểm vi phạm: "năm 2025", "tháng 3", "12/5", "trước ngày", "năm ngoái" (bước 2.7)
+TIME_RE = re.compile(r"\b(?:19|20)\d{2}\b|tháng \d{1,2}\b|\b\d{1,2}/\d{1,2}\b|trước (?:ngày|khi)|năm ngoái|năm trước",
+                     re.IGNORECASE)
 
 # Tiêu đề Điều sửa đổi văn bản KHÁC (Điều 52: "Sửa đổi, bổ sung một số điều của Nghị định số 100/2019/NĐ-CP ...")
 AMEND_OTHER_RE = re.compile(r"^Sửa đổi, bổ sung .*?(Nghị định số \d+/\d{4}/NĐ-CP)")
@@ -177,6 +189,13 @@ def build_prompt(question: str, hits: list[Hit], today: date | None = None) -> s
                      f"Thuộc: {titles}\n{amend_warning(h.tieu_de_dieu)}{lead}"
                      f"{hieu_luc_lines(h.hieu_luc, today)}Nội dung:\n{h.text}{notes}")
     context = "\n\n".join(parts)
+    tr = transition()
+    # Bước 2.7: chỉ khi câu hỏi nhắc thời điểm vi phạm VÀ có nội dung do NĐ 238 sửa -> kèm quy định chuyển tiếp
+    # (không nhắc thời điểm thì bỏ, tránh làm rối Gemini; nguyên văn chuyển tiếp vẫn có trong sources do code gắn)
+    if tr and TIME_RE.search(question) and any(by_nd238(h.sua_doi) for h in hits):
+        d = date.fromisoformat(tr["hieu_luc_tu"])
+        context += (f"\n\nQUY ĐỊNH CHUYỂN TIẾP ({tr['vi_tri']} {tr['van_ban']}; Nghị định này có hiệu lực từ "
+                    f"{d:%d/%m/%Y}):\n" + "\n".join(tr["nguyen_van"]))
     return f"{context}\n\nCÂU HỎI: {question}"
 
 
@@ -190,6 +209,19 @@ def law_text() -> dict:
     if not LAW_TEXT_FILE.exists():
         return {}
     return json.loads(LAW_TEXT_FILE.read_text(encoding="utf-8"))
+
+
+# Đọc quy định chuyển tiếp NĐ 238 (build_index ghi ra) 1 lần; chưa có file thì trả rỗng (bước 2.7)
+@lru_cache(maxsize=1)
+def transition() -> dict:
+    if not TRANSITION_FILE.exists():
+        return {}
+    return json.loads(TRANSITION_FILE.read_text(encoding="utf-8"))
+
+
+# True nếu danh sách ghi chú có sửa đổi / bổ sung / bãi bỏ bởi NĐ 238
+def by_nd238(notes: list) -> bool:
+    return any("238/2026" in n.get("can_cu", "") for n in notes)
 
 
 # Tra nguyên văn cho từng citation: câu dẫn khoản (nếu là điểm) + dòng của vị trí đó + sửa đổi + hiệu lực riêng (2.5)
@@ -212,10 +244,12 @@ def source_texts(citations: list[str], hits: list[Hit]) -> tuple[list[dict], lis
             not_found.append(c)
             continue
         seen.add(key)
-        lead = law.get(f"khoản {m[2]} Điều {m[3]}", {}).get("lines", []) if m[1] and m[2] else []
-        sources.append({"vi_tri": key, "van_ban": van_ban, "cau_dan": lead, "noi_dung": law[key]["lines"],
-                        "sua_doi": law[key]["sua_doi"],
-                        "hieu_luc": [rules[key]] if key in rules else []})
+        khoan = law.get(f"khoản {m[2]} Điều {m[3]}", {}) if m[1] and m[2] else {}
+        amended = by_nd238(law[key]["sua_doi"] + khoan.get("sua_doi", []))   # điểm hoặc câu dẫn khoản bị NĐ 238 sửa
+        sources.append({"vi_tri": key, "van_ban": van_ban, "cau_dan": khoan.get("lines", []),
+                        "noi_dung": law[key]["lines"], "sua_doi": law[key]["sua_doi"],
+                        "hieu_luc": [rules[key]] if key in rules else [],
+                        "chuyen_tiep": transition() if amended else {}})   # bước 2.7
     return sources, not_found
 
 

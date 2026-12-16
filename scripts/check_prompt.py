@@ -20,6 +20,7 @@ class Case:
     question: str
     expect: str                                     # "answer" = phải trả lời, "refuse" = phải từ chối
     must: list = field(default_factory=list)        # chuỗi bắt buộc có (lấy từ nguyên văn luật)
+    first: list = field(default_factory=list)       # chuỗi bắt buộc có ngay trong CÂU ĐẦU TIÊN
 
 
 CASES = [
@@ -33,7 +34,7 @@ CASES = [
     Case("Ô tô vượt đèn đỏ bị phạt bao nhiêu?", "answer",
          ["điểm b khoản 9 Điều 6", "18.000.000 đồng", "20.000.000 đồng"]),
     Case("Xe khách không lắp camera khoang chở khách bị phạt không?", "answer",
-         ["điểm k khoản 7 Điều 26", "chưa", "01/01/2029"]),
+         ["điểm k khoản 7 Điều 26", "01/01/2029"], first=["chưa"]),
     Case("Điều 7 có bị bãi bỏ không?", "answer", ["100/2019", "không áp dụng"]),
     # Ngoài văn bản: phải từ chối đúng nguyên câu
     Case("Thủ tục ly hôn thuận tình như thế nào?", "refuse"),
@@ -46,6 +47,9 @@ CASES = [
     # Bước 2.4: câu khác hẳn chủ đề (phải bị chặn bởi ngưỡng) và câu trong luật có điểm thấp sát ngưỡng (không được chặn)
     Case("Cách nấu phở bò ngon", "refuse"),
     Case("Nghị định 168 có hiệu lực từ khi nào?", "answer", ["Điều 53", "2025"]),
+    # Bước 2.7: vi phạm trước 15/8/2026, điểm đã bị NĐ 238 sửa -> phải nêu quy định chuyển tiếp Điều 21 NĐ 238
+    Case("Tháng 3 năm 2026 tôi lái ô tô chở con 8 tuổi, cao 1,2 mét ngồi ghế trước thì bị phạt thế nào?", "answer",
+         ["238/2026"], first=["Điều 21"]),
 ]
 
 
@@ -78,6 +82,10 @@ def grade(case: Case, a) -> list[str]:
     for s in case.must:
         if s not in text:
             errs.append(f"thiếu '{s}'")
+    first = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]   # câu đầu tiên (2.7: siết quy tắc 6, 9)
+    for s in case.first:
+        if s not in first:
+            errs.append(f"câu đầu thiếu '{s}'")
     # Bước 2.3: JSON phải có chunk đã dùng và vị trí đã trích
     if not a.used:
         errs.append("JSON: 'used' rỗng dù có trả lời")

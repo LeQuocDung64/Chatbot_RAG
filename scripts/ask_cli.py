@@ -27,6 +27,9 @@ def show(a: Answer, show_context: bool) -> None:
             print(f"   (Ghi chú: được {LOAI_TEXT.get(n['loai'], n['loai'])} bởi {n['can_cu']})")
         for r in s["hieu_luc"]:
             print(f"   (Hiệu lực riêng: từ {r['tu_ngay'] or 'theo điều kiện'}, {r['can_cu']})")
+        if s.get("chuyen_tiep"):   # bước 2.7: vị trí bị NĐ 238 sửa -> nguyên văn quy định chuyển tiếp
+            t = s["chuyen_tiep"]
+            print(f"   (Chuyển tiếp, {t['vi_tri']} {t['van_ban']}, hiệu lực từ {t['hieu_luc_tu']}: {' '.join(t['nguyen_van'])})")
     if a.not_found:
         print(f"\n⚠ Không tra được nguyên văn cho: {'; '.join(a.not_found)}")
     print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine; ★ = Gemini đã dùng):")
