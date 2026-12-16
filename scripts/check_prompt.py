@@ -83,6 +83,11 @@ def grade(case: Case, a) -> list[str]:
         errs.append("JSON: 'used' rỗng dù có trả lời")
     if not a.citations:
         errs.append("JSON: 'citations' rỗng dù có trả lời")
+    # Bước 2.5: mọi trích dẫn phải tra được nguyên văn
+    if not a.sources:
+        errs.append("không có nguyên văn luật đi kèm")
+    if a.not_found:
+        errs.append(f"trích dẫn không tra được nguyên văn: {a.not_found}")
     return errs
 
 

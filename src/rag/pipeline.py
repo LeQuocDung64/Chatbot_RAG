@@ -10,7 +10,7 @@ from functools import lru_cache
 from pydantic import BaseModel
 
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
-from src.indexing.build_index import get_collection, stale_reasons
+from src.indexing.build_index import LAW_TEXT_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
@@ -80,6 +80,8 @@ class Answer:
     used: list = field(default_factory=list)        # mã chunk Gemini nói đã dùng, ví dụ ["c0051"]
     citations: list = field(default_factory=list)   # ví dụ ["điểm h khoản 2 Điều 7"]
     llm_skipped: bool = False                       # True: dưới ngưỡng MIN_SCORE, không gọi Gemini (2.4)
+    sources: list = field(default_factory=list)     # nguyên văn luật của từng citation (2.5)
+    not_found: list = field(default_factory=list)   # citation không tra được trong văn bản (2.5)
 
     # True nếu câu trả lời là câu từ chối cố định
     @property
@@ -90,6 +92,7 @@ class Answer:
     def to_dict(self) -> dict:
         return {"question": self.question, "answer": self.answer, "refused": self.refused,
                 "used": self.used, "citations": self.citations, "llm_skipped": self.llm_skipped,
+                "sources": self.sources, "not_found": self.not_found,
                 "timings": self.timings}
 
 
@@ -170,6 +173,45 @@ def build_prompt(question: str, hits: list[Hit], today: date | None = None) -> s
     return f"{context}\n\nCÂU HỎI: {question}"
 
 
+# "điểm h khoản 2 Điều 7 Nghị định 168/2024/NĐ-CP" -> (h, 2, 7)
+CITE_PARSE_RE = re.compile(r"(?:điểm ([a-zđ]+) )?(?:khoản (\d+[a-zđ]?) )?Điều (\d+)")
+
+
+# Đọc bảng tra vị trí -> nguyên văn (build_index ghi ra) 1 lần; index cũ chưa có file thì trả rỗng
+@lru_cache(maxsize=1)
+def law_text() -> dict:
+    if not LAW_TEXT_FILE.exists():
+        return {}
+    return json.loads(LAW_TEXT_FILE.read_text(encoding="utf-8"))
+
+
+# Tra nguyên văn cho từng citation: câu dẫn khoản (nếu là điểm) + dòng của vị trí đó + sửa đổi + hiệu lực riêng (2.5)
+def source_texts(citations: list[str], hits: list[Hit]) -> tuple[list[dict], list[str]]:
+    law, sources, not_found, seen = law_text(), [], [], set()
+    van_ban = m[1] if hits and (m := VAN_BAN_RE.match(hits[0].source)) else ""
+    rules = {r["vi_tri"]: r for h in hits for r in h.hieu_luc}
+    for c in citations:
+        if "Nghị định" in c and "168/2024" not in c:   # vị trí của văn bản khác (ví dụ NĐ 100/2019): không tra
+            continue
+        m = CITE_PARSE_RE.search(c)
+        if not m:
+            not_found.append(c)
+            continue
+        parts = ([f"điểm {m[1]}"] if m[1] else []) + ([f"khoản {m[2]}"] if m[2] else []) + [f"Điều {m[3]}"]
+        key = " ".join(parts)
+        if key in seen:
+            continue
+        if key not in law:
+            not_found.append(c)
+            continue
+        seen.add(key)
+        lead = law.get(f"khoản {m[2]} Điều {m[3]}", {}).get("lines", []) if m[1] and m[2] else []
+        sources.append({"vi_tri": key, "van_ban": van_ban, "cau_dan": lead, "noi_dung": law[key]["lines"],
+                        "sua_doi": law[key]["sua_doi"],
+                        "hieu_luc": [rules[key]] if key in rules else []})
+    return sources, not_found
+
+
 # Tạo client Gemini 1 lần
 @lru_cache(maxsize=1)
 def get_client():
@@ -210,7 +252,8 @@ def ask(question: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> Answer:
     used = [] if answer == NO_INFO else \
         list(dict.fromkeys(hits[i - 1].chunk_id for i in out.used if 1 <= i <= len(hits)))
     citations = [] if answer == NO_INFO else list(dict.fromkeys(c.strip() for c in out.citations if c.strip()))
+    sources, not_found = source_texts(citations, hits)   # bước 2.5: nguyên văn luật, không qua Gemini
     return Answer(question, answer, hits,
                   {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": round((t2 - t1) * 1000),
                    "prompt_chars": len(prompt)},
-                  used=used, citations=citations)
+                  used=used, citations=citations, sources=sources, not_found=not_found)

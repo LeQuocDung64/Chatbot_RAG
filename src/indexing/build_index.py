@@ -153,6 +153,24 @@ def hieu_luc_for(chunk, by_index: dict, rules: dict) -> list[dict]:
     return out
 
 
+# Bước 2.5: bảng tra vị trí -> nguyên văn, lưu cạnh index (build cùng lúc nên luôn khớp)
+LAW_TEXT_FILE = VECTORSTORE_DIR / "law_text.json"
+
+
+# Lập bảng tra "điểm h khoản 2 Điều 7" -> các dòng nguyên văn + ghi chú sửa đổi (gồm cả đoạn trích của điểm đó)
+def law_text_map(blocks) -> dict:
+    out = {}
+    for b in blocks:
+        if b.dieu is None:
+            continue
+        e = out.setdefault(b.vi_tri, {"lines": [], "sua_doi": []})
+        e["lines"].append(block_line(b))
+        for n in b.sua_doi:
+            if n not in e["sua_doi"]:
+                e["sua_doi"].append(n)
+    return out
+
+
 # "Nghị định 168/2024/NĐ-CP (hợp nhất ...)" -> "Nghị định 168/2024/NĐ-CP"
 VAN_BAN_RE = re.compile(r"^(Nghị định (?:số )?\d+/\d{4}/NĐ-CP)")
 
@@ -259,6 +277,9 @@ def build() -> tuple[list, np.ndarray, list, list]:
                            zip(part, cau_dans[i:i + ADD_BATCH], hieu_lucs[i:i + ADD_BATCH],
                                khoan_diems[i:i + ADD_BATCH])])
     print(f"Đã ghi {col.count()} chunk vào collection '{COLLECTION_NAME}' tại {VECTORSTORE_DIR}")
+    law = law_text_map(blocks)
+    LAW_TEXT_FILE.write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
+    print(f"Đã ghi bảng tra nguyên văn: {len(law)} vị trí -> {LAW_TEXT_FILE.name}")
     return chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems
 
 
@@ -309,6 +330,15 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lu
             y, mo, d = r["tu_ngay"].split("-") if r["tu_ngay"] else ("", "", "")
             if r["nguyen_van"] not in lines or (y and f"tháng {mo} năm {y}" not in r["nguyen_van"]):
                 problems.append(f"{c.chunk_id}: hiệu lực riêng {r['vi_tri']} không khớp nguyên văn")
+
+    # Bước 2.5: bảng tra nguyên văn đọc lại đúng; mọi dòng là nguyên văn 1 khối luật
+    law = json.loads(LAW_TEXT_FILE.read_text(encoding="utf-8"))
+    if law != law_text_map(blocks):
+        problems.append("bảng tra nguyên văn đọc lại không khớp")
+    if any(line not in lines for e in law.values() for line in e["lines"]):
+        problems.append("bảng tra nguyên văn có dòng không phải nguyên văn khối luật")
+    if not {"điểm h khoản 2 Điều 7", "khoản 2 Điều 7", "khoản 1 Điều 53"} <= law.keys():
+        problems.append("bảng tra nguyên văn thiếu vị trí mẫu")
 
     # 2) Top 5 tìm qua Chroma phải trùng với tính tay (vecs @ q).
     for q in ["Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "Ô tô vượt đèn đỏ bị phạt thế nào?"]:

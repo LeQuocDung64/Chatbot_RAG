@@ -5,7 +5,7 @@ import sys
 import time
 
 from src.indexing.embedder import get_model
-from src.rag.pipeline import MIN_SCORE, TOP_K, Answer, ask, collection
+from src.rag.pipeline import LOAI_TEXT, MIN_SCORE, TOP_K, Answer, ask, collection
 
 
 # In câu trả lời, danh sách nguồn kèm điểm và thời gian ra terminal
@@ -15,6 +15,16 @@ def show(a: Answer, show_context: bool) -> None:
         print(f"(Không gọi Gemini: chunk giống nhất chỉ đạt {a.hits[0].score:.3f} < ngưỡng {MIN_SCORE})")
     if a.citations:
         print(f"\nTrích dẫn: {'; '.join(a.citations)}")
+    for s in a.sources:   # bước 2.5: nguyên văn luật lấy thẳng từ văn bản
+        print(f"\n── Nguyên văn {s['vi_tri']} {s['van_ban']}")
+        for line in s["cau_dan"] + s["noi_dung"]:
+            print(f"   {line}")
+        for n in s["sua_doi"]:
+            print(f"   (Ghi chú: được {LOAI_TEXT.get(n['loai'], n['loai'])} bởi {n['can_cu']})")
+        for r in s["hieu_luc"]:
+            print(f"   (Hiệu lực riêng: từ {r['tu_ngay'] or 'theo điều kiện'}, {r['can_cu']})")
+    if a.not_found:
+        print(f"\n⚠ Không tra được nguyên văn cho: {'; '.join(a.not_found)}")
     print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine; ★ = Gemini đã dùng):")
     for i, h in enumerate(a.hits, 1):
         star = "★" if h.chunk_id in a.used else " "
