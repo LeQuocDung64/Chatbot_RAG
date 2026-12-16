@@ -5,12 +5,14 @@ import sys
 import time
 
 from src.indexing.embedder import get_model
-from src.rag.pipeline import TOP_K, Answer, ask, collection
+from src.rag.pipeline import MIN_SCORE, TOP_K, Answer, ask, collection
 
 
 # In câu trả lời, danh sách nguồn kèm điểm và thời gian ra terminal
 def show(a: Answer, show_context: bool) -> None:
     print(f"\nTrả lời:\n{a.answer}")
+    if a.llm_skipped:   # bước 2.4
+        print(f"(Không gọi Gemini: chunk giống nhất chỉ đạt {a.hits[0].score:.3f} < ngưỡng {MIN_SCORE})")
     if a.citations:
         print(f"\nTrích dẫn: {'; '.join(a.citations)}")
     print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine; ★ = Gemini đã dùng):")

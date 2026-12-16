@@ -14,6 +14,9 @@ from src.indexing.build_index import get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
+# Bước 2.4: top-1 dưới ngưỡng -> từ chối luôn, không gọi Gemini. Chọn theo đo đạc (18 câu trong luật: thấp nhất 0,522;
+# câu khác hẳn chủ đề: 0,30-0,49). Câu ngoài luật nhưng giống chủ đề (0,59-0,65) vẫn để prompt từ chối.
+MIN_SCORE = 0.50
 
 # Câu từ chối cố định (code khác so sánh đúng nguyên câu này)
 NO_INFO = "Không có thông tin trong văn bản được cung cấp."
@@ -76,6 +79,7 @@ class Answer:
     timings: dict = field(default_factory=dict)
     used: list = field(default_factory=list)        # mã chunk Gemini nói đã dùng, ví dụ ["c0051"]
     citations: list = field(default_factory=list)   # ví dụ ["điểm h khoản 2 Điều 7"]
+    llm_skipped: bool = False                       # True: dưới ngưỡng MIN_SCORE, không gọi Gemini (2.4)
 
     # True nếu câu trả lời là câu từ chối cố định
     @property
@@ -85,7 +89,8 @@ class Answer:
     # Dạng dict để in JSON / trả qua API
     def to_dict(self) -> dict:
         return {"question": self.question, "answer": self.answer, "refused": self.refused,
-                "used": self.used, "citations": self.citations, "timings": self.timings}
+                "used": self.used, "citations": self.citations, "llm_skipped": self.llm_skipped,
+                "timings": self.timings}
 
 
 # Khuôn JSON bắt Gemini trả về (bước 2.3)
@@ -189,10 +194,14 @@ def generate(prompt: str) -> LLMOutput:
 
 
 # Chạy trọn pipeline cho 1 câu hỏi: tìm -> ghép prompt -> Gemini, đo thời gian
-def ask(question: str, k: int = TOP_K) -> Answer:
+def ask(question: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> Answer:
     t0 = time.perf_counter()
     hits = retrieve(question, k)
     t1 = time.perf_counter()
+    if not hits or hits[0].score < min_score:   # bước 2.4: không chunk nào đủ liên quan -> từ chối, không gọi Gemini
+        return Answer(question, NO_INFO, hits,
+                      {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": 0, "prompt_chars": 0},
+                      llm_skipped=True)
     prompt = build_prompt(question, hits)
     out = generate(prompt)
     t2 = time.perf_counter()
