@@ -6,7 +6,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 
-from src.rag.pipeline import NO_INFO, ask
+from src.rag.pipeline import ask
 
 # Trích dẫn đủ "điểm/khoản ... Điều ... Nghị định ..."
 CITE_RE = re.compile(r"(?:điểm [a-zđ] )?khoản \d+[a-zđ]? Điều \d+ (?:của )?Nghị định")
@@ -60,7 +60,7 @@ def ask_retry(q: str, tries: int = 5):
 # Chấm 1 câu: trả về danh sách lỗi (rỗng = đạt)
 def grade(case: Case, a) -> list[str]:
     text = a.answer.strip()
-    refused = text == NO_INFO
+    refused = a.refused
     if case.expect == "refuse":
         return [] if refused else ["phải từ chối đúng nguyên câu nhưng lại trả lời"]
     if refused:
@@ -75,6 +75,11 @@ def grade(case: Case, a) -> list[str]:
     for s in case.must:
         if s not in text:
             errs.append(f"thiếu '{s}'")
+    # Bước 2.3: JSON phải có chunk đã dùng và vị trí đã trích
+    if not a.used:
+        errs.append("JSON: 'used' rỗng dù có trả lời")
+    if not a.citations:
+        errs.append("JSON: 'citations' rỗng dù có trả lời")
     return errs
 
 
@@ -91,8 +96,8 @@ def main() -> None:
         print("     " + a.answer.strip().replace("\n", "\n     ")[:600])
         for e in errs:
             print("     ✗", e)
-        if not errs and case.expect == "answer":
-            print("     top:", ", ".join(h.chunk_id for h in a.hits))
+        if case.expect == "answer":
+            print("     top:", ", ".join(h.chunk_id for h in a.hits), "| used:", a.used, "| citations:", a.citations)
         time.sleep(4)
     print(f"\nKết quả: {passed}/{len(picks)} câu đạt")
     sys.exit(0 if passed == len(picks) else 1)

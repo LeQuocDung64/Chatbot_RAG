@@ -1,5 +1,6 @@
 # Bước 1.7: hỏi đáp luật giao thông trên terminal.
 import argparse
+import json
 import sys
 import time
 
@@ -10,9 +11,12 @@ from src.rag.pipeline import TOP_K, Answer, ask, collection
 # In câu trả lời, danh sách nguồn kèm điểm và thời gian ra terminal
 def show(a: Answer, show_context: bool) -> None:
     print(f"\nTrả lời:\n{a.answer}")
-    print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine):")
+    if a.citations:
+        print(f"\nTrích dẫn: {'; '.join(a.citations)}")
+    print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine; ★ = Gemini đã dùng):")
     for i, h in enumerate(a.hits, 1):
-        print(f"  [{i}] {h.score:.3f}  {h.chunk_id}  {h.tu} -> {h.den}")
+        star = "★" if h.chunk_id in a.used else " "
+        print(f" {star}[{i}] {h.score:.3f}  {h.chunk_id}  {h.tu} -> {h.den}")
         if show_context:
             if h.cau_dan:
                 print(f"      [câu dẫn {h.cau_dan_vi_tri}] {h.cau_dan}")
@@ -24,9 +28,13 @@ def show(a: Answer, show_context: bool) -> None:
 
 
 # Trả lời 1 câu hỏi; lỗi Gemini (429, 503...) -> in ra chứ không dừng chương trình
-def answer_one(q: str, k: int, show_context: bool) -> None:
+def answer_one(q: str, k: int, show_context: bool, as_json: bool = False) -> None:
     try:
-        show(ask(q, k), show_context)
+        a = ask(q, k)
+        if as_json:   # bước 2.3: in đúng dạng JSON mà API sẽ trả
+            print(json.dumps(a.to_dict(), ensure_ascii=False, indent=2))
+        else:
+            show(a, show_context)
     except Exception as e:
         # Lỗi hay gặp: 429 (hết quota miễn phí, đợi 1 phút), 503 (Gemini quá tải), mất mạng. Ko in key.
         print(f"\n! Lỗi khi trả lời: {type(e).__name__}: {e}")
@@ -38,6 +46,7 @@ def main() -> None:
     p.add_argument("question", nargs="?", help="câu hỏi; bỏ trống để hỏi liên tục")
     p.add_argument("-k", type=int, default=TOP_K, help=f"số chunk lấy ra (mặc định {TOP_K})")
     p.add_argument("--show-context", action="store_true", help="in nội dung các chunk")
+    p.add_argument("--json", action="store_true", help="in kết quả dạng JSON (answer, used, citations, timings)")
     args = p.parse_args()
 
     t0 = time.perf_counter()
@@ -46,7 +55,7 @@ def main() -> None:
     print(f"Đã nạp model + index trong {time.perf_counter() - t0:.1f}s")
 
     if args.question:
-        answer_one(args.question, args.k, args.show_context)
+        answer_one(args.question, args.k, args.show_context, args.json)
         return
     while True:
         try:
@@ -55,7 +64,7 @@ def main() -> None:
             break
         if not q:
             break
-        answer_one(q, args.k, args.show_context)
+        answer_one(q, args.k, args.show_context, args.json)
     sys.exit(0)
 
 

@@ -14,3 +14,6 @@ sentence-transformers>=3.0     # nạp bge-m3 từ Hugging Face, encode văn b�
 
 # Bước 1.6: vector database lưu trên đĩa (thư mục vectorstore/)
 chromadb>=1.0
+
+# Bước 2.3: khuôn JSON cho câu trả lời của Gemini (đã có sẵn vì google-genai cần, ghi rõ vì code import trực tiếp)
+pydantic>=2.0

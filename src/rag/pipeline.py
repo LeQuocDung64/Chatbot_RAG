@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
 
+from pydantic import BaseModel
+
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
 from src.indexing.build_index import get_collection, stale_reasons
 from src.indexing.embedder import embed_query
@@ -37,7 +39,10 @@ Quy tắc:
    Viết: "Hiện chưa bị phạt: điểm k khoản 7 Điều 26 Nghị định 168/2024/NĐ-CP có hiệu lực từ 01/01/2029 (khoản 4 Điều 53).
    Từ ngày đó, mức phạt là ...". Không viết: "Phạt tiền từ ... Tuy nhiên, điểm này chưa có hiệu lực".
    Dòng ghi "hiệu lực theo điều kiện" thì nêu nguyên văn điều kiện đó.
-7. Trả lời ngắn gọn bằng tiếng Việt."""
+7. Trả lời ngắn gọn bằng tiếng Việt.
+8. Trả về JSON: "answer" = câu trả lời; "used" = số thứ tự các TÀI LIỆU [i] đã dùng để trả lời;
+   "citations" = các điểm/khoản/Điều đã trích trong answer (dạng "điểm h khoản 2 Điều 7").
+   Nếu từ chối: answer = "{NO_INFO}", used = [], citations = []."""
 
 # Tiêu đề Điều sửa đổi văn bản KHÁC (Điều 52: "Sửa đổi, bổ sung một số điều của Nghị định số 100/2019/NĐ-CP ...")
 AMEND_OTHER_RE = re.compile(r"^Sửa đổi, bổ sung .*?(Nghị định số \d+/\d{4}/NĐ-CP)")
@@ -62,13 +67,32 @@ class Hit:
     cau_dan: str = ""
     hieu_luc: list = field(default_factory=list)
 
-# câu trả lời, các chunk đã dùng, thời gian từng bước
+# câu trả lời, các chunk đã đưa vào, thời gian từng bước, chunk Gemini đã dùng + vị trí đã trích (2.3)
 @dataclass
 class Answer:
     question: str
     answer: str
     hits: list
-    timings: dict = field(default_factory=dict) 
+    timings: dict = field(default_factory=dict)
+    used: list = field(default_factory=list)        # mã chunk Gemini nói đã dùng, ví dụ ["c0051"]
+    citations: list = field(default_factory=list)   # ví dụ ["điểm h khoản 2 Điều 7"]
+
+    # True nếu câu trả lời là câu từ chối cố định
+    @property
+    def refused(self) -> bool:
+        return self.answer.strip() == NO_INFO
+
+    # Dạng dict để in JSON / trả qua API
+    def to_dict(self) -> dict:
+        return {"question": self.question, "answer": self.answer, "refused": self.refused,
+                "used": self.used, "citations": self.citations, "timings": self.timings}
+
+
+# Khuôn JSON bắt Gemini trả về (bước 2.3)
+class LLMOutput(BaseModel):
+    answer: str
+    used: list[int]         # số thứ tự TÀI LIỆU đã dùng (1..k); từ chối thì []
+    citations: list[str]    # vị trí đã trích, ví dụ "điểm h khoản 2 Điều 7"; từ chối thì [] 
 
 
 # Mở index 1 lần và cảnh báo nếu index đã cũ
@@ -150,14 +174,18 @@ def get_client():
     return genai.Client(api_key=GEMINI_API_KEY)
 
 
-# Gửi prompt cho Gemini và lấy câu trả lời
-def generate(prompt: str) -> str:
+# Gửi prompt cho Gemini, bắt trả JSON đúng khuôn LLMOutput (bước 2.3)
+def generate(prompt: str) -> LLMOutput:
     from google.genai import types
     resp = get_client().models.generate_content(
         model=GEMINI_MODEL, contents=prompt,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.0),
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.0,
+                                           response_mime_type="application/json",
+                                           response_schema=LLMOutput),
     )
-    return (resp.text or "").strip()
+    if isinstance(resp.parsed, LLMOutput):
+        return resp.parsed
+    return LLMOutput.model_validate_json(resp.text or "")   # SDK không tự parse được -> tự đọc JSON
 
 
 # Chạy trọn pipeline cho 1 câu hỏi: tìm -> ghép prompt -> Gemini, đo thời gian
@@ -166,8 +194,14 @@ def ask(question: str, k: int = TOP_K) -> Answer:
     hits = retrieve(question, k)
     t1 = time.perf_counter()
     prompt = build_prompt(question, hits)
-    answer = generate(prompt)
+    out = generate(prompt)
     t2 = time.perf_counter()
+    answer = out.answer.strip()
+    # Số TÀI LIỆU [i] -> mã chunk; bỏ số ngoài 1..k; từ chối thì không có chunk nào được dùng
+    used = [] if answer == NO_INFO else \
+        list(dict.fromkeys(hits[i - 1].chunk_id for i in out.used if 1 <= i <= len(hits)))
+    citations = [] if answer == NO_INFO else list(dict.fromkeys(c.strip() for c in out.citations if c.strip()))
     return Answer(question, answer, hits,
                   {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": round((t2 - t1) * 1000),
-                   "prompt_chars": len(prompt)})
+                   "prompt_chars": len(prompt)},
+                  used=used, citations=citations)
