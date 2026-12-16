@@ -5,6 +5,8 @@
 import hashlib
 import json
 import re
+import shutil
+import sqlite3
 import sys
 import time
 from dataclasses import asdict
@@ -44,6 +46,43 @@ def get_collection(name: str = COLLECTION_NAME):
         raise RuntimeError(f"Index build bằng model '{built_model}' nhưng đang dùng '{EMBEDDING_MODEL}'. "
                            "Build lại: python -m src.indexing.build_index")
     return col
+
+
+# Tên thư mục dữ liệu vector của Chroma: 1 UUID, ví dụ "e2217376-d97d-490e-a292-dc8169b30e91"
+UUID_DIR_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+# Thư mục UUID không còn segment nào trong chroma.sqlite3 dùng tới (rác từ các lần build cũ).
+# Không đọc được DB hoặc DB không có segment nào -> trả rỗng (không xóa gì cho an toàn)
+def orphan_dirs(store_dir: Path = VECTORSTORE_DIR) -> list[Path]:
+    db = store_dir / "chroma.sqlite3"
+    if not db.exists():
+        return []
+    try:
+        con = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)   # chỉ đọc
+        try:
+            active = {r[0] for r in con.execute("SELECT id FROM segments")}
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    if not active:
+        return []
+    return sorted(d for d in store_dir.iterdir()
+                  if d.is_dir() and UUID_DIR_RE.match(d.name) and d.name not in active)
+
+
+# Xóa các thư mục rác, trả về (số thư mục đã xóa, số MB giải phóng, thư mục không xóa được)
+def clean_orphan_dirs(store_dir: Path = VECTORSTORE_DIR) -> tuple[int, float, list[str]]:
+    removed, size, failed = 0, 0, []
+    for d in orphan_dirs(store_dir):
+        n = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+        try:
+            shutil.rmtree(d)
+            removed, size = removed + 1, size + n
+        except OSError:   # Windows: file còn bị tiến trình khác mở -> để lần build sau dọn
+            failed.append(d.name)
+    return removed, size / 1e6, failed
 
 
 # Phát hiện index cũ: lưu hash SHA-256 của file luật + code vào metadata collection;
@@ -441,6 +480,9 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lu
 
 # Chạy bước 1.6: build index, kiểm tra, thử 1 truy vấn
 def main() -> None:
+    if "--clean-only" in sys.argv:   # chỉ dọn thư mục rác, không build lại
+        report_clean()
+        return
     chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems = build()
     problems = verify(chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems)
     print(f"\nKiểm tra mở lại index từ đĩa: {'đạt' if not problems else 'LỖI'}")
@@ -448,6 +490,7 @@ def main() -> None:
         print("  !", p)
     if problems:
         sys.exit(1)
+    report_clean()   # index mới đã kiểm tra đạt -> dọn thư mục vector của các lần build cũ
 
     col = get_collection()
     print(f"Thông tin collection: {col.metadata}")
@@ -459,6 +502,13 @@ def main() -> None:
                                     res["documents"][0]):
         print(f"  {1 - dist:.3f}  {cid}  {meta['tu']} -> {meta['den']}")
         print(f"         {doc[:120]}...")
+
+
+# In kết quả dọn thư mục rác trong vectorstore/
+def report_clean() -> None:
+    removed, mb, failed = clean_orphan_dirs()
+    print(f"Dọn vectorstore/: xóa {removed} thư mục vector cũ ({mb:.1f} MB)"
+          + (f", chưa xóa được {len(failed)} (đang bị mở, lần sau dọn)" if failed else ""))
 
 
 if __name__ == "__main__":
