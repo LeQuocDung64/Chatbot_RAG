@@ -4,6 +4,7 @@
 # Mỗi lần chạy sẽ XÓA collection cũ rồi tạo lại từ đầu -> index luôn khớp với file Word hiện tại.
 import hashlib
 import json
+import re
 import sys
 import time
 from dataclasses import asdict
@@ -110,14 +111,82 @@ def cau_dan_for(chunk, by_index: dict, leads: dict) -> tuple[str, str]:
     return f"khoản {lead.khoan} Điều {lead.dieu}", line
 
 
+# Bước 2.0d: Điều "Hiệu lực thi hành" (Điều 53) có khoản cho một số điểm hiệu lực muộn hơn
+HIEU_LUC_TITLE_RE = re.compile(r"^Hiệu lực thi hành")
+# "có hiệu lực thi hành từ ngày 01 tháng 01 năm 2029 ..." hoặc "có hiệu lực thi hành theo quy định của ..."
+HIEU_LUC_RE = re.compile(r"có hiệu lực thi hành (?:từ ngày (\d{1,2}) tháng (\d{1,2}) năm (\d{4})|theo )[^;.]*")
+# "điểm k, điểm l khoản 7 Điều 26" / "điểm b khoản 9a Điều 32"
+REF_RE = re.compile(r"((?:điểm [a-zđ]+, )*điểm [a-zđ]+) khoản (\d+[a-zđ]?) Điều (\d+)")
+
+
+# Đọc Điều "Hiệu lực thi hành" -> bảng (Điều, khoản, điểm) -> quy định hiệu lực riêng (nguyên văn khoản)
+def hieu_luc_rules(blocks) -> dict:
+    rules = {}
+    for b in blocks:
+        if b.dieu is None or b.trich_dan or not b.khoan or not HIEU_LUC_TITLE_RE.match(b.tieu_de_dieu or ""):
+            continue
+        start = 0
+        for m in HIEU_LUC_RE.finditer(b.text):
+            refs_text, start = b.text[start:m.start()], m.end()
+            tu_ngay = f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}" if m[1] else ""
+            for r in REF_RE.finditer(refs_text):
+                for diem in re.findall(r"điểm ([a-zđ]+)", r[1]):
+                    key = (int(r[3]), r[2], diem)
+                    rules.setdefault(key, []).append({
+                        "vi_tri": f"điểm {diem} khoản {r[2]} Điều {r[3]}",
+                        "can_cu": f"khoản {b.khoan} Điều {b.dieu}",
+                        "tu_ngay": tu_ngay,                 # "" = hiệu lực theo điều kiện, không có ngày
+                        "nguyen_van": block_line(b)})
+    return rules
+
+
+# Lấy các quy định hiệu lực riêng cho những điểm nằm trong chunk
+def hieu_luc_for(chunk, by_index: dict, rules: dict) -> list[dict]:
+    out = []
+    for i in range(chunk.block_index[0], chunk.block_index[-1] + 1):   # block_index = [khối đầu, khối cuối]
+        b = by_index[i]
+        if b.trich_dan:
+            continue
+        for rule in rules.get((b.dieu, b.khoan, b.diem), []):
+            if rule not in out:
+                out.append(rule)
+    return out
+
+
+# "Nghị định 168/2024/NĐ-CP (hợp nhất ...)" -> "Nghị định 168/2024/NĐ-CP"
+VAN_BAN_RE = re.compile(r"^(Nghị định (?:số )?\d+/\d{4}/NĐ-CP)")
+
+
+# Liệt kê các khoản và điểm có trong chunk, theo thứ tự, không trùng (bước 2.1)
+def khoan_diem_for(chunk, by_index: dict) -> tuple[list[str], list[str]]:
+    khoan, diem = [], []
+    for i in range(chunk.block_index[0], chunk.block_index[-1] + 1):
+        b = by_index[i]
+        if b.dieu is None or not b.khoan:   # đoạn trích vẫn tính: nó nằm trong điểm/khoản đó của văn bản này
+            continue
+        k = f"khoản {b.khoan} Điều {b.dieu}"
+        if k not in khoan:
+            khoan.append(k)
+        if b.diem and b.vi_tri not in diem:
+            diem.append(b.vi_tri)
+    return khoan, diem
+
+
 # Đổi metadata của chunk -> dạng Chroma nhận được (list/dict -> chuỗi JSON)
-def to_metadata(chunk, cau_dan: tuple[str, str] = ("", "")) -> dict:
+def to_metadata(chunk, cau_dan: tuple[str, str] = ("", ""), hieu_luc: list | None = None,
+                khoan_diem: tuple[list, list] = ([], [])) -> dict:
     # Chroma chỉ nhận metadata kiểu str/int/float/bool (không None, không dict)
     d = asdict(chunk)
     return {
         # Bước 2.0: câu dẫn khoản (chỉ dùng khi ghép prompt và hiển thị, KHÔNG embed)
         "cau_dan_vi_tri": cau_dan[0],
         "cau_dan": cau_dan[1],
+        # Bước 2.0d: điểm có ngày hiệu lực riêng (Điều 53), JSON list
+        "hieu_luc": json.dumps(hieu_luc or [], ensure_ascii=False),
+        # Bước 2.1: tên văn bản ngắn + danh sách khoản, điểm có trong chunk (JSON list)
+        "van_ban": m[1] if (m := VAN_BAN_RE.match(d["source"])) else d["source"],
+        "khoan": json.dumps(khoan_diem[0], ensure_ascii=False),
+        "diem": json.dumps(khoan_diem[1], ensure_ascii=False),
         "source": d["source"],
         "tu": d["tu"],
         "den": d["den"],
@@ -153,6 +222,19 @@ def build() -> tuple[list, np.ndarray, list, list]:
     print(f"Câu dẫn khoản: {len(leads)} khoản | chunk bắt đầu giữa khoản, được gắn câu dẫn: "
           f"{sum(bool(v) for v, _ in cau_dans)}")
 
+    rules = hieu_luc_rules(blocks)
+    missing = [k for k in rules if not any((b.dieu, b.khoan, b.diem) == k and not b.trich_dan for b in blocks)]
+    if missing:   # Điều 53 nhắc tới điểm không có trong văn bản -> đọc sai, dừng
+        print("  ! hiệu lực riêng trỏ tới điểm không tồn tại:", missing)
+        sys.exit(1)
+    hieu_lucs = [hieu_luc_for(c, by_index, rules) for c in chunks]
+    print(f"Hiệu lực riêng: {len(rules)} điểm | chunk được gắn: {sum(bool(h) for h in hieu_lucs)}")
+    for k, v in rules.items():
+        print(f"    {v[0]['vi_tri']:24} từ {v[0]['tu_ngay'] or '(theo điều kiện)'}  ({v[0]['can_cu']})")
+    khoan_diems = [khoan_diem_for(c, by_index) for c in chunks]
+    print(f"Khoản / điểm gắn vào metadata: {sum(len(k) for k, _ in khoan_diems)} khoản, "
+          f"{sum(len(d) for _, d in khoan_diems)} điểm (tính cả lặp do overlap)")
+
     t0 = time.perf_counter()
     vecs = embed_documents([c.text for c in chunks])
     print(f"Embed xong: {vecs.shape} trong {time.perf_counter() - t0:.1f}s")
@@ -173,13 +255,17 @@ def build() -> tuple[list, np.ndarray, list, list]:
         col.add(ids=[c.chunk_id for c in part],
                 embeddings=vecs[i:i + ADD_BATCH].tolist(),
                 documents=[c.text for c in part],
-                metadatas=[to_metadata(c, cd) for c, cd in zip(part, cau_dans[i:i + ADD_BATCH])])
+                metadatas=[to_metadata(c, cd, hl, kd) for c, cd, hl, kd in
+                           zip(part, cau_dans[i:i + ADD_BATCH], hieu_lucs[i:i + ADD_BATCH],
+                               khoan_diems[i:i + ADD_BATCH])])
     print(f"Đã ghi {col.count()} chunk vào collection '{COLLECTION_NAME}' tại {VECTORSTORE_DIR}")
-    return chunks, vecs, blocks, cau_dans
+    return chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems
 
 
 # Mở lại index từ đĩa và so với dữ liệu vừa tạo (số lượng, chữ, vector, metadata, kết quả tìm)
-def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list) -> list[str]:
+def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lucs: list,
+           khoan_diems: list) -> list[str]:
+    all_pos = {b.vi_tri for b in blocks}
     problems = []
     lines = {block_line(b) for b in blocks}
     stale = stale_reasons(get_collection().metadata)
@@ -209,6 +295,20 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list) -> list
             problems.append(f"{c.chunk_id}: câu dẫn đọc lại không khớp")
         if cd and (cd not in lines or not cd.startswith(vt.split()[1] + ".")):
             problems.append(f"{c.chunk_id}: câu dẫn không phải nguyên văn khối luật / sai số khoản")
+        kd = (json.loads(meta["khoan"]), json.loads(meta["diem"]))
+        if kd != khoan_diems[k]:
+            problems.append(f"{c.chunk_id}: khoản/điểm đọc lại không khớp")
+        if c.tu.startswith("điểm") and c.tu not in kd[1] or not set(kd[1]) <= all_pos:
+            problems.append(f"{c.chunk_id}: danh sách điểm thiếu điểm đầu / có điểm không tồn tại")
+        if not meta["van_ban"].startswith("Nghị định") or "(" in meta["van_ban"]:
+            problems.append(f"{c.chunk_id}: van_ban không đúng dạng: {meta['van_ban']}")
+        hl = json.loads(meta["hieu_luc"])
+        if hl != hieu_lucs[k]:
+            problems.append(f"{c.chunk_id}: hiệu lực riêng đọc lại không khớp")
+        for r in hl:   # nguyên văn đúng khối luật; ngày đọc ra phải có trong nguyên văn
+            y, mo, d = r["tu_ngay"].split("-") if r["tu_ngay"] else ("", "", "")
+            if r["nguyen_van"] not in lines or (y and f"tháng {mo} năm {y}" not in r["nguyen_van"]):
+                problems.append(f"{c.chunk_id}: hiệu lực riêng {r['vi_tri']} không khớp nguyên văn")
 
     # 2) Top 5 tìm qua Chroma phải trùng với tính tay (vecs @ q).
     for q in ["Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "Ô tô vượt đèn đỏ bị phạt thế nào?"]:
@@ -222,8 +322,8 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list) -> list
 
 # Chạy bước 1.6: build index, kiểm tra, thử 1 truy vấn
 def main() -> None:
-    chunks, vecs, blocks, cau_dans = build()
-    problems = verify(chunks, vecs, blocks, cau_dans)
+    chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems = build()
+    problems = verify(chunks, vecs, blocks, cau_dans, hieu_lucs, khoan_diems)
     print(f"\nKiểm tra mở lại index từ đĩa: {'đạt' if not problems else 'LỖI'}")
     for p in problems:
         print("  !", p)

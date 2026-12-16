@@ -4,6 +4,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
+from datetime import date
 from functools import lru_cache
 
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
@@ -27,7 +28,13 @@ Quy tắc:
       Viết: "Điều 7 Nghị định số 100/2019/NĐ-CP đã bị bãi bỏ ...". Không viết: "Có, Điều 7 đã bị bãi bỏ ...".
    c) Nếu câu hỏi không nói rõ Điều đó của văn bản nào, nói rõ thêm: việc sửa đổi / bãi bỏ này áp dụng cho Nghị định
       khác đó, không áp dụng cho Điều cùng số của Nghị định 168/2024/NĐ-CP.
-6. Trả lời ngắn gọn bằng tiếng Việt."""
+6. Tài liệu có dòng "Hiệu lực riêng: điểm ... CHƯA có hiệu lực": nếu câu trả lời dùng điểm đó thì CÂU ĐẦU TIÊN phải nói
+   điểm đó chưa có hiệu lực, có hiệu lực từ ngày nào và căn cứ (khoản ... Điều 53 Nghị định 168/2024/NĐ-CP);
+   sau đó mới nêu mức phạt sẽ áp dụng từ ngày đó. Không nói là hiện đang bị phạt.
+   Viết: "Hiện chưa bị phạt: điểm k khoản 7 Điều 26 Nghị định 168/2024/NĐ-CP có hiệu lực từ 01/01/2029 (khoản 4 Điều 53).
+   Từ ngày đó, mức phạt là ...". Không viết: "Phạt tiền từ ... Tuy nhiên, điểm này chưa có hiệu lực".
+   Dòng ghi "hiệu lực theo điều kiện" thì nêu nguyên văn điều kiện đó.
+7. Trả lời ngắn gọn bằng tiếng Việt."""
 
 # Tiêu đề Điều sửa đổi văn bản KHÁC (Điều 52: "Sửa đổi, bổ sung một số điều của Nghị định số 100/2019/NĐ-CP ...")
 AMEND_OTHER_RE = re.compile(r"^Sửa đổi, bổ sung .*?(Nghị định số \d+/\d{4}/NĐ-CP)")
@@ -50,6 +57,7 @@ class Hit:
     sua_doi: list
     cau_dan_vi_tri: str = ""
     cau_dan: str = ""
+    hieu_luc: list = field(default_factory=list)
 
 # câu trả lời, các chunk đã dùng, thời gian từng bước
 @dataclass
@@ -82,7 +90,8 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
                         tieu_de_dieu=json.loads(meta["tieu_de_dieu"]),     # metadata lưu dạng JSON (bước 1.6)
                         sua_doi=json.loads(meta["sua_doi"]),
                         cau_dan_vi_tri=meta.get("cau_dan_vi_tri", ""),   # index cũ (1.6) chưa có
-                        cau_dan=meta.get("cau_dan", "")))
+                        cau_dan=meta.get("cau_dan", ""),
+                        hieu_luc=json.loads(meta.get("hieu_luc", "[]"))))   # bước 2.0d
     return hits
 
 
@@ -98,8 +107,23 @@ def amend_warning(tieu_de_dieu: dict) -> str:
                    for d, doc in amended_docs(tieu_de_dieu).items())
 
 
+# Dòng hiệu lực riêng cho điểm trong chunk; code tự so ngày với hôm nay, không để Gemini tự tính (bước 2.0d)
+def hieu_luc_lines(rules: list, today: date) -> str:
+    out = []
+    for r in rules:
+        if r["tu_ngay"]:
+            d = date.fromisoformat(r["tu_ngay"])
+            state = "CHƯA có hiệu lực" if today < d else "đã có hiệu lực"
+            out.append(f"Hiệu lực riêng: {r['vi_tri']} {state} (hôm nay {today:%d/%m/%Y}); "
+                       f"có hiệu lực từ {d:%d/%m/%Y} theo {r['can_cu']}.")
+        else:
+            out.append(f"Hiệu lực riêng: {r['vi_tri']} hiệu lực theo điều kiện tại {r['can_cu']}: {r['nguyen_van']}")
+    return "".join(line + "\n" for line in out)
+
+
 # Ghép các chunk thành TÀI LIỆU [1..k] kèm vị trí, tiêu đề Điều, câu dẫn khoản (Augment)
-def build_prompt(question: str, hits: list[Hit]) -> str:
+def build_prompt(question: str, hits: list[Hit], today: date | None = None) -> str:
+    today = today or date.today()
     parts = []
     for i, h in enumerate(hits, 1):
         titles = "; ".join(f"Điều {d}. {t}" for d, t in h.tieu_de_dieu.items())
@@ -108,7 +132,8 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
         # Bước 2.0: chunk bắt đầu giữa khoản -> thêm câu dẫn khoản (mức phạt) trước nội dung.
         lead = f"Câu dẫn {h.cau_dan_vi_tri}: {h.cau_dan}\n" if h.cau_dan else ""
         parts.append(f"TÀI LIỆU [{i}]\nVăn bản: {h.source}\nVị trí: từ {h.tu} đến {h.den}\n"
-                     f"Thuộc: {titles}\n{amend_warning(h.tieu_de_dieu)}{lead}Nội dung:\n{h.text}{notes}")
+                     f"Thuộc: {titles}\n{amend_warning(h.tieu_de_dieu)}{lead}"
+                     f"{hieu_luc_lines(h.hieu_luc, today)}Nội dung:\n{h.text}{notes}")
     context = "\n\n".join(parts)
     return f"{context}\n\nCÂU HỎI: {question}"
 

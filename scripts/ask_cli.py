@@ -16,6 +16,8 @@ def show(a: Answer, show_context: bool) -> None:
         if show_context:
             if h.cau_dan:
                 print(f"      [câu dẫn {h.cau_dan_vi_tri}] {h.cau_dan}")
+            for r in h.hieu_luc:
+                print(f"      [hiệu lực riêng] {r['vi_tri']} từ {r['tu_ngay'] or '(theo điều kiện)'} ({r['can_cu']})")
             print("      " + h.text.replace("\n", "\n      "))
     t = a.timings
     print(f"\n(tìm kiếm {t['retrieve_ms']} ms | Gemini {t['llm_ms']} ms | prompt {t['prompt_chars']} ký tự)")
