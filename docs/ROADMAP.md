@@ -127,7 +127,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 - [x] 2.0c **Điều 52 sửa NĐ 100/2019**: chunk thuộc Điều có tiêu đề "Sửa đổi, bổ sung ... Nghị định số X" (9 chunk của Điều 52) được thêm dòng "Lưu ý" trong prompt: mọi Điều/khoản/điểm trong phần đó là của NĐ 100, không phải NĐ 168; system prompt thêm quy tắc 5 (ghi tên Nghị định ngay cạnh số Điều từ câu đầu; câu hỏi mơ hồ thì nói rõ không áp dụng cho Điều cùng số NĐ 168). Sửa lỗi "Điều 7 bị bãi bỏ" (thực ra là Điều 7 NĐ 100); chạy 5 lần đều đúng
 - [x] 2.0d **Hiệu lực riêng (Điều 53)**: script đọc khoản 2–4 Điều 53 → 9 điểm có ngày hiệu lực riêng (01/01/2026, 01/01/2028, 01/01/2029, 1 điểm theo điều kiện); gắn vào metadata `hieu_luc` của 8 chunk (nguyên văn khoản Điều 53). Prompt: code tự so ngày với hôm nay, ghi "CHƯA có hiệu lực / đã có hiệu lực"; quy tắc 6: chưa có hiệu lực thì câu đầu phải nói. Sửa lỗi "camera khoang chở khách bị phạt 5–6 triệu" (thực tế từ 01/01/2029); chạy 3 lần đều đúng
 - [x] 2.1 Metadata cho mỗi chunk: `van_ban`, `dieu`, `khoan`, `diem`, `tieu_de_dieu`, `hieu_luc`: thêm `van_ban` (tên ngắn), `khoan`, `diem` (JSON list, tính cả đoạn trích); 919/919 điểm của văn bản có trong ít nhất 1 chunk
-- [ ] 2.2 Prompt: chỉ dùng context, bắt buộc trích "Điểm, Khoản, Điều, văn bản", không có thì trả "Không có thông tin"
+- [x] 2.2 Prompt: chỉ dùng context, bắt buộc trích "Điểm, Khoản, Điều, văn bản", không có thì trả "Không có thông tin": câu từ chối thành hằng `NO_INFO`; `scripts/check_prompt.py` 12 câu tự chấm (từ chối đúng nguyên câu, có trích dẫn, số tiền phải có trong tài liệu, chuỗi bắt buộc từ nguyên văn luật) → **11/12**. 6/6 câu ngoài văn bản và dụ bịa đều từ chối; ô tô vượt đèn đỏ (trượt ở mốc 1.7) nay đúng. Trượt: "xe đạp dàn hàng ngang" (chunk đúng hạng 70, lỗi tìm kiếm → GĐ 6)
 - [ ] 2.3 Output có cấu trúc (JSON): `answer` + danh sách chunk đã dùng
 - [ ] 2.4 Ngưỡng similarity: không chunk nào đủ liên quan thì từ chối luôn, không gọi LLM
 - [ ] 2.5 Trả về đoạn luật gốc kèm câu trả lời (câu dẫn khoản + điểm)
@@ -175,7 +175,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ## Giai đoạn 6: Cải tiến và so sánh (~1 tuần)
 
-- [ ] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk)
+- [ ] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk). Ca cần sửa: "xe đạp dàn hàng ngang 3 xe" → c0079 hạng 70 vì chữ "xe đạp" chỉ có ở tiêu đề Điều 9, không có trong chunk
 - [ ] 6.2 Hybrid search: BM25 + semantic (`EnsembleRetriever` hoặc tự cài RRF)
 - [ ] 6.3 Reranker (ví dụ `BAAI/bge-reranker-v2-m3`)
 - [ ] 6.4 Điền bảng so sánh:
