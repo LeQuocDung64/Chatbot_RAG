@@ -50,6 +50,11 @@ CASES = [
     # Bước 2.7: vi phạm trước 15/8/2026, điểm đã bị NĐ 238 sửa -> phải nêu quy định chuyển tiếp Điều 21 NĐ 238
     Case("Tháng 3 năm 2026 tôi lái ô tô chở con 8 tuổi, cao 1,2 mét ngồi ghế trước thì bị phạt thế nào?", "answer",
          ["238/2026"], first=["Điều 21"]),
+    # Bước 2.7b: hành vi mà NĐ 238 đổi mức phạt (gốc: phạt tiền điểm m khoản 3 Điều 6; sau sửa: cảnh cáo khoản 1a)
+    Case("Tháng 3 năm 2026 tôi chở con 5 tuổi trên ô tô ghế sau nhưng không dùng ghế an toàn cho trẻ em thì bị phạt thế nào?",
+         "answer", ["800.000", "1.000.000", "điểm m khoản 3 Điều 6"], first=["Điều 21"]),
+    Case("Tháng 9 năm 2026 tôi chở con 5 tuổi trên ô tô ghế sau nhưng không dùng ghế an toàn cho trẻ em thì bị phạt thế nào?",
+         "answer", ["cảnh cáo", "khoản 1a Điều 6"]),
 ]
 
 

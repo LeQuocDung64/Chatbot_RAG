@@ -10,7 +10,7 @@ from functools import lru_cache
 from pydantic import BaseModel
 
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
-from src.indexing.build_index import LAW_TEXT_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
+from src.indexing.build_index import LAW_TEXT_FILE, LAW_TEXT_OLD_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
@@ -46,14 +46,15 @@ Quy tắc:
 8. Trả về JSON: "answer" = câu trả lời; "used" = số thứ tự các TÀI LIỆU [i] đã dùng để trả lời;
    "citations" = các điểm/khoản/Điều đã trích trong answer (dạng "điểm h khoản 2 Điều 7").
    Nếu từ chối: answer = "{NO_INFO}", used = [], citations = [].
-9. Tài liệu có phần "QUY ĐỊNH CHUYỂN TIẾP": nội dung có ghi chú "sửa đổi / bổ sung bởi ... Nghị định số 238/2026/NĐ-CP"
-   là nội dung ĐÃ SỬA, áp dụng cho vi phạm từ ngày Nghị định 238 có hiệu lực. Nếu câu hỏi nói vi phạm xảy ra TRƯỚC ngày đó
-   và câu trả lời dùng nội dung đã sửa: câu đầu nói rõ theo Điều 21 Nghị định số 238/2026/NĐ-CP thì áp dụng nghị định đang
-   có hiệu lực tại thời điểm vi phạm; tài liệu chỉ có nội dung sau sửa đổi nên KHÔNG khẳng định mức phạt đó áp dụng cho vi phạm này.
+9. Tài liệu có phần "QUY ĐỊNH CHUYỂN TIẾP" và "NGUYÊN VĂN TRƯỚC SỬA ĐỔI": nội dung có ghi chú "... bởi Nghị định số
+   238/2026/NĐ-CP" là bản ĐÃ SỬA, chỉ áp dụng cho vi phạm từ ngày Nghị định 238 có hiệu lực. Nếu câu hỏi nói vi phạm xảy ra
+   TRƯỚC ngày đó: theo Điều 21 Nghị định số 238/2026/NĐ-CP, áp dụng nghị định đang có hiệu lực lúc vi phạm → mức phạt lấy
+   từ phần "NGUYÊN VĂN TRƯỚC SỬA ĐỔI" (tìm đúng hành vi trong đó), KHÔNG lấy từ bản đã sửa. Vị trí ghi "bản gốc không có"
+   là vị trí mới, không dùng cho vi phạm trước ngày đó. Không tìm thấy hành vi trong bản trước sửa đổi thì trả lời từ chối.
    Điều 21 Nghị định số 238/2026/NĐ-CP không chia khoản: trích đúng "Điều 21 Nghị định số 238/2026/NĐ-CP", không thêm khoản.
-   Viết: "Vi phạm xảy ra trước 15/08/2026 nên theo Điều 21 Nghị định số 238/2026/NĐ-CP, áp dụng nghị định đang có hiệu lực
-   tại thời điểm vi phạm. Quy định hiện hành (điểm ... khoản ... Điều ... Nghị định 168/2024/NĐ-CP, đã sửa bởi Nghị định
-   238) là ...". Nếu câu hỏi không nói thời điểm vi phạm thì KHÔNG cần nhắc quy định chuyển tiếp."""
+   Viết: "Vi phạm xảy ra trước 15/08/2026 nên theo Điều 21 Nghị định số 238/2026/NĐ-CP, áp dụng quy định trước sửa đổi:
+   phạt tiền từ ... (điểm ... khoản ... Điều ... Nghị định 168/2024/NĐ-CP, bản trước sửa đổi). Từ 15/08/2026, ...".
+   Câu hỏi nói vi phạm từ 15/08/2026 trở đi, hoặc không nói thời điểm: dùng bản đã sửa, không nhắc quy định chuyển tiếp."""
 
 # Câu hỏi có nhắc thời điểm vi phạm: "năm 2025", "tháng 3", "12/5", "trước ngày", "năm ngoái" (bước 2.7)
 TIME_RE = re.compile(r"\b(?:19|20)\d{2}\b|tháng \d{1,2}\b|\b\d{1,2}/\d{1,2}\b|trước (?:ngày|khi)|năm ngoái|năm trước",
@@ -196,6 +197,9 @@ def build_prompt(question: str, hits: list[Hit], today: date | None = None) -> s
         d = date.fromisoformat(tr["hieu_luc_tu"])
         context += (f"\n\nQUY ĐỊNH CHUYỂN TIẾP ({tr['vi_tri']} {tr['van_ban']}; Nghị định này có hiệu lực từ "
                     f"{d:%d/%m/%Y}):\n" + "\n".join(tr["nguyen_van"]))
+        if old := old_text_block(hits):   # bước 2.7b: bản gốc của các vị trí đã sửa, chỉ dùng cho vi phạm trước ngày đó
+            context += (f"\n\nNGUYÊN VĂN TRƯỚC SỬA ĐỔI (Nghị định 168/2024/NĐ-CP bản gốc, chỉ áp dụng cho vi phạm trước "
+                        f"{d:%d/%m/%Y}):\n{old}")
     return f"{context}\n\nCÂU HỎI: {question}"
 
 
@@ -219,13 +223,42 @@ def transition() -> dict:
     return json.loads(TRANSITION_FILE.read_text(encoding="utf-8"))
 
 
+# Đọc bảng nguyên văn NĐ 168 bản gốc cho các vị trí bị NĐ 238 sửa (bước 2.7b); chưa có file thì trả rỗng
+@lru_cache(maxsize=1)
+def law_text_old() -> dict:
+    if not LAW_TEXT_OLD_FILE.exists():
+        return {}
+    return json.loads(LAW_TEXT_OLD_FILE.read_text(encoding="utf-8"))
+
+
+# Các vị trí bị NĐ 238 đụng tới trong các chunk, bỏ vị trí con khi đã có vị trí cha (giữ thứ tự)
+def amended_positions(hits: list[Hit]) -> list[str]:
+    keys = list(dict.fromkeys(n["vi_tri"] for h in hits for n in h.sua_doi if "238/2026" in n.get("can_cu", "")))
+    return [k for k in keys if not any(k != p and k.endswith(" " + p) for p in keys)]
+
+
+# Phần "NGUYÊN VĂN TRƯỚC SỬA ĐỔI" đưa vào prompt (bước 2.7b)
+def old_text_block(hits: list[Hit]) -> str:
+    old, rows = law_text_old(), []
+    for k in amended_positions(hits):
+        e = old.get(k)
+        if e is None:
+            continue
+        if e["moi"]:
+            rows.append(f"- {k}: bản gốc không có (được bổ sung mới bởi Nghị định số 238/2026/NĐ-CP)")
+        else:
+            rows.append(f"- {k}:\n" + "\n".join(e["cau_dan"] + e["lines"]))
+    return "\n".join(rows)
+
+
 # True nếu danh sách ghi chú có sửa đổi / bổ sung / bãi bỏ bởi NĐ 238
 def by_nd238(notes: list) -> bool:
     return any("238/2026" in n.get("can_cu", "") for n in notes)
 
 
 # Tra nguyên văn cho từng citation: câu dẫn khoản (nếu là điểm) + dòng của vị trí đó + sửa đổi + hiệu lực riêng (2.5)
-def source_texts(citations: list[str], hits: list[Hit]) -> tuple[list[dict], list[str]]:
+def source_texts(citations: list[str], hits: list[Hit], dated: bool = False) -> tuple[list[dict], list[str]]:
+    old = law_text_old() if dated else {}   # bước 2.7b: câu hỏi nhắc thời điểm -> kèm bản gốc
     law, sources, not_found, seen = law_text(), [], [], set()
     van_ban = m[1] if hits and (m := VAN_BAN_RE.match(hits[0].source)) else ""
     rules = {r["vi_tri"]: r for h in hits for r in h.hieu_luc}
@@ -249,7 +282,8 @@ def source_texts(citations: list[str], hits: list[Hit]) -> tuple[list[dict], lis
         sources.append({"vi_tri": key, "van_ban": van_ban, "cau_dan": khoan.get("lines", []),
                         "noi_dung": law[key]["lines"], "sua_doi": law[key]["sua_doi"],
                         "hieu_luc": [rules[key]] if key in rules else [],
-                        "chuyen_tiep": transition() if amended else {}})   # bước 2.7
+                        "chuyen_tiep": transition() if amended else {},   # bước 2.7
+                        "truoc_sua_doi": old.get(key, {})})   # bước 2.7b
     return sources, not_found
 
 
@@ -336,7 +370,7 @@ def ask(question: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> Answer:
     blocked, unverified = check_citations(answer, citations, hits, prompt)   # bước 2.6
     if blocked:   # có vị trí bịa -> không đưa câu trả lời ra, từ chối
         answer, used, citations, unverified = NO_INFO, [], [], []
-    sources, not_found = source_texts(citations, hits)   # bước 2.5: nguyên văn luật, không qua Gemini
+    sources, not_found = source_texts(citations, hits, bool(TIME_RE.search(question)))   # bước 2.5: nguyên văn luật, không qua Gemini
     return Answer(question, answer, hits,
                   {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": round((t2 - t1) * 1000),
                    "prompt_chars": len(prompt)},

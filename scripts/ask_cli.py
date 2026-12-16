@@ -30,6 +30,12 @@ def show(a: Answer, show_context: bool) -> None:
         if s.get("chuyen_tiep"):   # bước 2.7: vị trí bị NĐ 238 sửa -> nguyên văn quy định chuyển tiếp
             t = s["chuyen_tiep"]
             print(f"   (Chuyển tiếp, {t['vi_tri']} {t['van_ban']}, hiệu lực từ {t['hieu_luc_tu']}: {' '.join(t['nguyen_van'])})")
+        if o := s.get("truoc_sua_doi"):   # bước 2.7b: câu hỏi nhắc thời điểm -> in thêm bản gốc NĐ 168
+            print(f"── Nguyên văn trước sửa đổi {s['vi_tri']} (Nghị định 168/2024/NĐ-CP bản gốc)")
+            if o["moi"]:
+                print("   (Bản gốc không có vị trí này: được bổ sung mới bởi Nghị định số 238/2026/NĐ-CP)")
+            for line in o["cau_dan"] + o["lines"]:
+                print(f"   {line}")
     if a.not_found:
         print(f"\n⚠ Không tra được nguyên văn cho: {'; '.join(a.not_found)}")
     print(f"\nNguồn đã đưa cho Gemini (top {len(a.hits)}, điểm cosine; ★ = Gemini đã dùng):")

@@ -15,7 +15,7 @@ import numpy as np
 from src.config import EMBEDDING_MODEL, RAW_DIR, ROOT_DIR, VECTORSTORE_DIR
 from src.indexing.embedder import embed_documents, embed_query
 from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE, block_line, check, make_chunks
-from src.ingest.cleaner import clean_blocks, normalize
+from src.ingest.cleaner import clean_blocks, normalize, squash
 from src.ingest.loader import SOURCE_DOCX, load_docx
 from src.ingest.structure import KHOAN_RE, tag_blocks
 
@@ -198,6 +198,41 @@ def transition_rule(docx_path: Path = ND238_DOCX) -> dict:
             "hieu_luc_nguyen_van": eff}
 
 
+# Gộp toàn bộ chữ (đã bỏ khoảng trắng) để kiểm tra 1 dòng có nằm nguyên văn trong file gốc không
+def squash_all(texts) -> str:
+    return "|".join(squash(t) for t in texts)
+
+
+# Bước 2.7b: nguyên văn NĐ 168 BẢN GỐC (trước khi NĐ 238 sửa) cho các vị trí bị NĐ 238 sửa / bổ sung / bãi bỏ
+ORIGINAL_DOCX = [RAW_DIR / "nd-168-2024-p1.docx", RAW_DIR / "nd-168-2024-p2.docx"]
+LAW_TEXT_OLD_FILE = VECTORSTORE_DIR / "law_text_old.json"
+
+
+# Đọc bản gốc NĐ 168 bằng đúng loader / cleaner / structure như bản hợp nhất -> danh sách TaggedBlock
+def original_blocks() -> list:
+    raw = [b for f in ORIGINAL_DOCX for b in load_docx(f, "Nghị định 168/2024/NĐ-CP (bản gốc)")]
+    cleaned, _ = clean_blocks(raw)
+    return tag_blocks(cleaned)
+
+
+# Vị trí K + mọi vị trí con của K ("điểm a khoản 3 Điều 42" là con của "khoản 3 Điều 42" và "Điều 42")
+def is_within(vi_tri: str, key: str) -> bool:
+    return vi_tri == key or vi_tri.endswith(" " + key)
+
+
+# Với mỗi vị trí bị NĐ 238 đụng tới: nguyên văn bản gốc của vị trí đó + các vị trí con, câu dẫn khoản (nếu là điểm).
+# "moi": True = bản gốc không có vị trí này (NĐ 238 bổ sung mới)
+def old_law_text(law: dict, old_blocks: list) -> dict:
+    amended = [k for k, v in law.items() if any("238/2026" in n["can_cu"] for n in v["sua_doi"])]
+    out = {}
+    for k in amended:
+        lines = [block_line(b) for b in old_blocks if b.dieu is not None and is_within(b.vi_tri, k)]
+        m = re.match(r"^điểm \S+ (khoản \S+ Điều \d+)$", k)
+        lead = [block_line(b) for b in old_blocks if m and b.vi_tri == m[1]]
+        out[k] = {"lines": lines, "cau_dan": lead, "moi": not lines}
+    return out
+
+
 # "Nghị định 168/2024/NĐ-CP (hợp nhất ...)" -> "Nghị định 168/2024/NĐ-CP"
 VAN_BAN_RE = re.compile(r"^(Nghị định (?:số )?\d+/\d{4}/NĐ-CP)")
 
@@ -307,6 +342,10 @@ def build() -> tuple[list, np.ndarray, list, list]:
     law = law_text_map(blocks)
     LAW_TEXT_FILE.write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
     print(f"Đã ghi bảng tra nguyên văn: {len(law)} vị trí -> {LAW_TEXT_FILE.name}")
+    old = old_law_text(law, original_blocks())
+    LAW_TEXT_OLD_FILE.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    print(f"Nguyên văn trước sửa đổi (NĐ 168 bản gốc): {len(old)} vị trí bị NĐ 238 đụng tới, "
+          f"{sum(v['moi'] for v in old.values())} vị trí mới bổ sung -> {LAW_TEXT_OLD_FILE.name}")
     tr = transition_rule()
     TRANSITION_FILE.write_text(json.dumps(tr, ensure_ascii=False), encoding="utf-8")
     print(f"Quy định chuyển tiếp: {tr.get('vi_tri', 'KHÔNG TÌM THẤY')} {tr.get('van_ban', '')}, "
@@ -370,6 +409,17 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lu
         problems.append("bảng tra nguyên văn có dòng không phải nguyên văn khối luật")
     if not {"điểm h khoản 2 Điều 7", "khoản 2 Điều 7", "khoản 1 Điều 53"} <= law.keys():
         problems.append("bảng tra nguyên văn thiếu vị trí mẫu")
+    # Bước 2.7b: mỗi vị trí bị NĐ 238 sửa có bản gốc (hoặc đánh dấu mới), dòng bản gốc là nguyên văn file gốc, không có ghi chú
+    law_now = json.loads(LAW_TEXT_FILE.read_text(encoding="utf-8"))
+    old = json.loads(LAW_TEXT_OLD_FILE.read_text(encoding="utf-8"))
+    amended = {k for k, v in law_now.items() if any("238/2026" in n["can_cu"] for n in v["sua_doi"])}
+    raw_old = {normalize(b.text) for f in ORIGINAL_DOCX for b in load_docx(f, "")}
+    if set(old) != amended:
+        problems.append("bảng bản gốc không khớp danh sách vị trí bị NĐ 238 sửa")
+    if any(squash(x) not in squash_all(raw_old) for v in old.values() for x in v["lines"] + v["cau_dan"]):
+        problems.append("có dòng bản gốc không nằm trong file NĐ 168 gốc")
+    if any("238/2026" in x for v in old.values() for x in v["lines"]):
+        problems.append("bản gốc lẫn ghi chú NĐ 238")
     # Bước 2.7: quy định chuyển tiếp đọc lại đúng, ngày đọc ra có trong câu luật gốc
     tr = json.loads(TRANSITION_FILE.read_text(encoding="utf-8"))
     if not tr or tr != transition_rule():
