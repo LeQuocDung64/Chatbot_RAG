@@ -8,8 +8,8 @@ from fastapi.responses import JSONResponse
 from src.api.schemas import AskRequest, AskResponse, ErrorDetail, Health, Latency, Retrieved, Source
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL
 from src.indexing.build_index import collection_name, stale_reasons
-from src.indexing.embedder import embed_query, get_model
-from src.rag.pipeline import LLMError, ask, collection, law_text, law_text_old, transition
+from src.indexing.embedder import get_model
+from src.rag.pipeline import LLMError, ask, collection, law_text, law_text_old, retrieve, transition
 
 
 # JSON trả về ghi rõ charset=utf-8: client cũ (PowerShell 5.1) không tự đoán sai bảng mã tiếng Việt
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     get_model()                                # bge-m3 (~2,3 GB) vào RAM
     col = collection()                         # mở Chroma + cảnh báo nếu index cũ
     law_text(), law_text_old(), transition()   # 3 bảng JSON trong vectorstore/
-    embed_query("khởi động")                   # chạy thử 1 lần: lần encode đầu của PyTorch luôn chậm hơn
+    retrieve("khởi động", 1)                   # chạy thử 1 lần: nạp BM25 / reranker (nếu bật), lần encode đầu luôn chậm hơn
     print(f"Đã nạp model + index ({col.count()} chunk) trong {time.perf_counter() - t0:.1f}s", flush=True)
     yield                                      # server nhận request từ đây; sau yield = lúc tắt server
 

@@ -88,7 +88,7 @@ def test_json_declares_utf8(client):
 # Thay các hàm nạp nặng bằng bản giả đếm số lần gọi
 @pytest.fixture
 def loaders(monkeypatch, client):
-    count = {"model": 0, "collection": 0, "tables": 0, "embed": 0}
+    count = {"model": 0, "collection": 0, "tables": 0, "warm": 0}
 
     def bump(name, value=None):
         def f(*args, **kwargs):
@@ -101,16 +101,16 @@ def loaders(monkeypatch, client):
     monkeypatch.setattr(main, "collection", bump("collection", fake_col))
     for name in ("law_text", "law_text_old", "transition"):
         monkeypatch.setattr(main, name, bump("tables", {}))
-    monkeypatch.setattr(main, "embed_query", bump("embed"))
+    monkeypatch.setattr(main, "retrieve", bump("warm"))   # 6.3: chạy thử retrieve (nạp BM25 / reranker)
     return count
 
 
 def test_lifespan_loads_once_at_startup(client, loaders):
     with TestClient(main.app) as c:            # "with" -> chạy lifespan như khi khởi động server thật
-        assert loaders == {"model": 1, "collection": 1, "tables": 3, "embed": 1}   # nạp xong TRƯỚC request đầu
+        assert loaders == {"model": 1, "collection": 1, "tables": 3, "warm": 1}   # nạp xong TRƯỚC request đầu
         for _ in range(3):
             assert c.post("/ask", json={"question": "Xe máy vượt đèn đỏ phạt bao nhiêu?"}).status_code == 200
-    assert loaders["model"] == 1 and loaders["embed"] == 1   # 3 request: không nạp lại model
+    assert loaders["model"] == 1 and loaders["warm"] == 1   # 3 request: không nạp lại model
 
 
 def test_lifespan_fails_fast_without_index(monkeypatch, loaders):

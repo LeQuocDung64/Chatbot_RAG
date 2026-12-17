@@ -13,6 +13,7 @@ from src.config import GEMINI_API_KEY, GEMINI_MODEL
 from src.indexing.build_index import LAW_TEXT_FILE, LAW_TEXT_OLD_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 from src.rag.hybrid import BM25, retrieval, rrf
+from src.rag.rerank import CANDIDATES, rerank, rerank_on
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
 # Bước 2.4: top-1 dưới ngưỡng -> từ chối luôn, không gọi Gemini. Chọn theo đo đạc (18 câu trong luật: thấp nhất 0,522;
@@ -85,6 +86,7 @@ class Hit:
     hieu_luc: list = field(default_factory=list)
     khoan: list = field(default_factory=list)   # các khoản có trong chunk (metadata 2.1)
     diem: list = field(default_factory=list)    # các điểm có trong chunk (metadata 2.1)
+    rerank: float | None = None                 # điểm reranker (6.3); None = không chạy reranker
 
 # câu trả lời, các chunk đã đưa vào, thời gian từng bước, chunk Gemini đã dùng + vị trí đã trích (2.3)
 @dataclass
@@ -146,10 +148,12 @@ def best_score(hits: list) -> float:
 
 
 # Tìm k chunk liên quan nhất (Retrieve). semantic: theo cosine; hybrid (6.2): gộp hạng cosine + hạng BM25 bằng RRF.
-# Hit.score luôn là cosine (để so ngưỡng), thứ tự trả về mới là thứ tự RRF
+# Hit.score luôn là cosine (để so ngưỡng), thứ tự trả về mới là thứ tự RRF.
+# Bước 6.3: RERANK=on -> lấy CANDIDATES ứng viên rồi để reranker xếp lại, giữ k chunk điểm reranker cao nhất
 def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
-    hybrid = retrieval() == "hybrid"
-    n = collection().count() if hybrid else k   # hybrid: lấy cosine của mọi chunk để xếp hạng đầy đủ
+    hybrid, reranked = retrieval() == "hybrid", rerank_on()
+    want = max(k, CANDIDATES) if reranked else k
+    n = collection().count() if hybrid else want   # hybrid: lấy cosine của mọi chunk để xếp hạng đầy đủ
     res = collection().query(query_embeddings=[embed_query(question).tolist()], n_results=n,
                                  include=["documents", "metadatas", "distances"])
     hits = []
@@ -167,8 +171,10 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
     if hybrid:
         by_id = {h.chunk_id: h for h in hits}
         order = rrf([[h.chunk_id for h in hits], bm25_index().rank(question)])
-        hits = [by_id[c] for c in order[:k]]
-    return hits
+        hits = [by_id[c] for c in order[:want]]
+    if reranked:
+        return rerank(question, hits[:want], k)
+    return hits[:k]
 
 
 # Tìm các Điều trong chunk là Điều sửa văn bản khác: {"52": "Nghị định số 100/2019/NĐ-CP"}

@@ -1,0 +1,2184 @@
+{
+ "config": {
+  "date": "2026-12-17",
+  "mode": "retrieval_only",
+  "gemini_model": null,
+  "embedding_model": "BAAI/bge-m3",
+  "chunking": "khoan",
+  "collection": "nd168_khoan",
+  "retrieval": "hybrid",
+  "rerank_model": "BAAI/bge-reranker-v2-m3",
+  "chunk_size": 1000,
+  "chunk_overlap": 0,
+  "top_k": 5,
+  "min_score": 0.5,
+  "questions": 79,
+  "testset_sha256": "6b72c898335d",
+  "git": "c890f90+dirty",
+  "rpm": null,
+  "gemini_calls": 0,
+  "retries": 0,
+  "elapsed_s": 861
+ },
+ "scores": {
+  "TẤT CẢ": {
+   "Hit@1": {
+    "good": 33,
+    "total": 69,
+    "rate": 0.4783
+   },
+   "Hit@3": {
+    "good": 53,
+    "total": 69,
+    "rate": 0.7681
+   },
+   "Hit@5": {
+    "good": 57,
+    "total": 69,
+    "rate": 0.8261
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 71,
+    "total": 79,
+    "rate": 0.8987
+   },
+   "p50_ms": 10936
+  },
+  "canh_cao": {
+   "Hit@1": {
+    "good": 1,
+    "total": 2,
+    "rate": 0.5
+   },
+   "Hit@3": {
+    "good": 2,
+    "total": 2,
+    "rate": 1.0
+   },
+   "Hit@5": {
+    "good": 2,
+    "total": 2,
+    "rate": 1.0
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 2,
+    "total": 2,
+    "rate": 1.0
+   },
+   "p50_ms": 11068
+  },
+  "chuan": {
+   "Hit@1": {
+    "good": 14,
+    "total": 26,
+    "rate": 0.5385
+   },
+   "Hit@3": {
+    "good": 23,
+    "total": 26,
+    "rate": 0.8846
+   },
+   "Hit@5": {
+    "good": 25,
+    "total": 26,
+    "rate": 0.9615
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 26,
+    "total": 26,
+    "rate": 1.0
+   },
+   "p50_ms": 11003
+  },
+  "de_danh": {
+   "Hit@1": {
+    "good": 4,
+    "total": 5,
+    "rate": 0.8
+   },
+   "Hit@3": {
+    "good": 4,
+    "total": 5,
+    "rate": 0.8
+   },
+   "Hit@5": {
+    "good": 4,
+    "total": 5,
+    "rate": 0.8
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 4,
+    "total": 5,
+    "rate": 0.8
+   },
+   "p50_ms": 10469
+  },
+  "gan_chu_de": {
+   "Hit@1": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Hit@3": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Hit@5": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 0,
+    "total": 5,
+    "rate": 0.0
+   },
+   "p50_ms": 10552
+  },
+  "gian_tiep": {
+   "Hit@1": {
+    "good": 6,
+    "total": 15,
+    "rate": 0.4
+   },
+   "Hit@3": {
+    "good": 9,
+    "total": 15,
+    "rate": 0.6
+   },
+   "Hit@5": {
+    "good": 10,
+    "total": 15,
+    "rate": 0.6667
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 15,
+    "total": 15,
+    "rate": 1.0
+   },
+   "p50_ms": 10787
+  },
+  "khong_dau": {
+   "Hit@1": {
+    "good": 0,
+    "total": 3,
+    "rate": 0.0
+   },
+   "Hit@3": {
+    "good": 0,
+    "total": 3,
+    "rate": 0.0
+   },
+   "Hit@5": {
+    "good": 0,
+    "total": 3,
+    "rate": 0.0
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 0,
+    "total": 3,
+    "rate": 0.0
+   },
+   "p50_ms": 11630
+  },
+  "nd238": {
+   "Hit@1": {
+    "good": 7,
+    "total": 11,
+    "rate": 0.6364
+   },
+   "Hit@3": {
+    "good": 11,
+    "total": 11,
+    "rate": 1.0
+   },
+   "Hit@5": {
+    "good": 11,
+    "total": 11,
+    "rate": 1.0
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 11,
+    "total": 11,
+    "rate": 1.0
+   },
+   "p50_ms": 11800
+  },
+  "ngoai_pham_vi": {
+   "Hit@1": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Hit@3": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Hit@5": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 5,
+    "total": 10,
+    "rate": 0.5
+   },
+   "p50_ms": 10836
+  },
+  "thoi_diem": {
+   "Hit@1": {
+    "good": 0,
+    "total": 1,
+    "rate": 0.0
+   },
+   "Hit@3": {
+    "good": 1,
+    "total": 1,
+    "rate": 1.0
+   },
+   "Hit@5": {
+    "good": 1,
+    "total": 1,
+    "rate": 1.0
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 1,
+    "total": 1,
+    "rate": 1.0
+   },
+   "p50_ms": 12211
+  },
+  "van_noi": {
+   "Hit@1": {
+    "good": 6,
+    "total": 18,
+    "rate": 0.3333
+   },
+   "Hit@3": {
+    "good": 11,
+    "total": 18,
+    "rate": 0.6111
+   },
+   "Hit@5": {
+    "good": 13,
+    "total": 18,
+    "rate": 0.7222
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 17,
+    "total": 18,
+    "rate": 0.9444
+   },
+   "p50_ms": 10872
+  },
+  "viet_tat": {
+   "Hit@1": {
+    "good": 1,
+    "total": 6,
+    "rate": 0.1667
+   },
+   "Hit@3": {
+    "good": 2,
+    "total": 6,
+    "rate": 0.3333
+   },
+   "Hit@5": {
+    "good": 2,
+    "total": 6,
+    "rate": 0.3333
+   },
+   "Mức phạt": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Trích dẫn": {
+    "good": 0,
+    "total": 0,
+    "rate": null
+   },
+   "Từ chối": {
+    "good": 4,
+    "total": 6,
+    "rate": 0.6667
+   },
+   "p50_ms": 11392
+  }
+ },
+ "questions": [
+  {
+   "id": "q001",
+   "question": "Xe máy không đội mũ bảo hiểm phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 4,
+   "top": [
+    "k0117 khoản 5 Điều 12 → điểm b khoản 5 Điều 12 (0.66)",
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.72)",
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.70)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 8415,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q002",
+   "question": "đi xe máy mà không cài quai mũ bảo hiểm thì có bị phạt không",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 3,
+   "top": [
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.67)",
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.68)",
+    "k0065 điểm e khoản 2 Điều 7 → điểm h khoản 2 Điều 7 (0.60)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10974,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q003",
+   "question": "di xe may ko doi mu bao hiem bi phat bao nhieu",
+   "tags": [
+    "khong_dau",
+    "viet_tat",
+    "de_danh"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.46)",
+    "k0117 khoản 5 Điều 12 → điểm b khoản 5 Điều 12 (0.45)",
+    "k0091 điểm đ khoản 5 Điều 8 → điểm e khoản 5 Điều 8 (0.46)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11630,
+   "refused": true,
+   "refusal_ok": false
+  },
+  {
+   "id": "q004",
+   "question": "Chở người ngồi sau xe máy không đội mũ bảo hiểm thì người lái bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.72)",
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.73)",
+    "k0065 điểm e khoản 2 Điều 7 → điểm h khoản 2 Điều 7 (0.66)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12455,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q005",
+   "question": "Người ngồi sau xe máy không đội mũ bảo hiểm thì người ngồi sau bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 3,
+   "top": [
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.72)",
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.72)",
+    "k0117 khoản 5 Điều 12 → điểm b khoản 5 Điều 12 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11509,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q006",
+   "question": "Xe máy vượt đèn đỏ phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0082 khoản 1 Điều 8 → điểm b khoản 1 Điều 8 (0.69)",
+    "k0095 khoản 7 Điều 8 → điểm d khoản 7 Điều 8 (0.70)",
+    "k0159 khoản 1 Điều 16 → điểm đ khoản 1 Điều 16 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10807,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q007",
+   "question": "xe may vuot den do phat bao nhieu",
+   "tags": [
+    "khong_dau",
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0224 khoản 2 Điều 22 → khoản 2 Điều 22 (0.47)",
+    "k0213 khoản 6 Điều 21 → điểm d khoản 6 Điều 21 (0.46)",
+    "k0130 khoản 1 Điều 13 → khoản 1 Điều 13 (0.48)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10600,
+   "refused": true,
+   "refusal_ok": false
+  },
+  {
+   "id": "q008",
+   "question": "Đi xe máy có nồng độ cồn chưa vượt quá 0,25 miligam/1 lít khí thở bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0092 khoản 6 Điều 8 → điểm c khoản 6 Điều 8 (0.67)",
+    "k0071 khoản 6 Điều 7 → điểm c khoản 6 Điều 7 (0.69)",
+    "k0101 điểm p khoản 1 Điều 9 → điểm p khoản 1 Điều 9 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11214,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q009",
+   "question": "Xe máy có nồng độ cồn vượt quá 0,25 đến 0,4 miligam/1 lít khí thở thì phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0095 khoản 7 Điều 8 → điểm d khoản 7 Điều 8 (0.71)",
+    "k0074 khoản 8 Điều 7 → điểm b khoản 8 Điều 7 (0.70)",
+    "k0052 khoản 9 Điều 6 → điểm d khoản 9 Điều 6 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10869,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q010",
+   "question": "Nhậu say rồi chạy xe máy, đo nồng độ cồn trên 0,4 mg/lít khí thở thì bị phạt thế nào?",
+   "tags": [
+    "van_noi",
+    "viet_tat"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0098 khoản 9 Điều 8 → điểm e khoản 9 Điều 8 (0.67)",
+    "k0095 khoản 7 Điều 8 → điểm d khoản 7 Điều 8 (0.67)",
+    "k0074 khoản 8 Điều 7 → điểm b khoản 8 Điều 7 (0.66)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11436,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q011",
+   "question": "Đi xe máy không chịu thổi nồng độ cồn khi CSGT yêu cầu thì phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "viet_tat"
+   ],
+   "in_scope": true,
+   "rank": 3,
+   "top": [
+    "k0098 khoản 9 Điều 8 → điểm e khoản 9 Điều 8 (0.70)",
+    "k0104 khoản 4 Điều 9 → điểm d khoản 4 Điều 9 (0.69)",
+    "k0075 khoản 9 Điều 7 → điểm e khoản 9 Điều 7 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10676,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q012",
+   "question": "Vừa chạy xe máy vừa cầm điện thoại nghe gọi bị phạt bao nhiêu?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0100 điểm h khoản 1 Điều 9 → điểm o khoản 1 Điều 9 (0.66)",
+    "k0069 khoản 4 Điều 7 → điểm đ khoản 4 Điều 7 (0.66)",
+    "k0046 điểm d khoản 5 Điều 6 → điểm h khoản 5 Điều 6 (0.63)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11789,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q013",
+   "question": "Xe máy chạy quá tốc độ 7 km/h bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0074 khoản 8 Điều 7 → điểm b khoản 8 Điều 7 (0.73)",
+    "k0050 khoản 7 Điều 6 → điểm c khoản 7 Điều 6 (0.70)",
+    "k0069 khoản 4 Điều 7 → điểm đ khoản 4 Điều 7 (0.74)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10006,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q014",
+   "question": "Xe máy chạy quá tốc độ 15 km/h phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0088 khoản 4 Điều 8 → điểm d khoản 4 Điều 8 (0.71)",
+    "k0092 khoản 6 Điều 8 → điểm c khoản 6 Điều 8 (0.72)",
+    "k0096 khoản 8 Điều 8 → điểm a khoản 8 Điều 8 (0.70)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10539,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q015",
+   "question": "Xe máy chạy quá tốc độ 25km/h thì bị phạt bao nhiêu tiền?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0092 khoản 6 Điều 8 → điểm c khoản 6 Điều 8 (0.70)",
+    "k0074 khoản 8 Điều 7 → điểm b khoản 8 Điều 7 (0.68)",
+    "k0088 khoản 4 Điều 8 → điểm d khoản 4 Điều 8 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10347,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q016",
+   "question": "Đi xe máy ngược chiều đường một chiều phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0095 khoản 7 Điều 8 → điểm d khoản 7 Điều 8 (0.72)",
+    "k0073 khoản 7 Điều 7 → điểm đ khoản 7 Điều 7 (0.75)",
+    "k0096 khoản 8 Điều 8 → điểm a khoản 8 Điều 8 (0.70)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11454,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q017",
+   "question": "Đi xe máy kẹp 3 người lớn bị phạt bao nhiêu?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 3,
+   "top": [
+    "k0067 khoản 3 Điều 7 → điểm d khoản 3 Điều 7 (0.64)",
+    "k0160 điểm e khoản 1 Điều 16 → điểm e khoản 1 Điều 16 (0.64)",
+    "k0065 điểm e khoản 2 Điều 7 → điểm h khoản 2 Điều 7 (0.64)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9944,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q018",
+   "question": "Xe máy chở theo 3 người ngồi phía sau thì người lái bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0067 khoản 3 Điều 7 → điểm d khoản 3 Điều 7 (0.70)",
+    "k0076 điểm g khoản 9 Điều 7 → điểm k khoản 9 Điều 7 (0.69)",
+    "k0068 điểm đ khoản 3 Điều 7 → điểm l khoản 3 Điều 7 (0.71)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11968,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q019",
+   "question": "Lạng lách đánh võng bằng xe máy bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0075 khoản 9 Điều 7 → điểm e khoản 9 Điều 7 (0.65)",
+    "k0056 khoản 12 Điều 6 → khoản 12 Điều 6 (0.64)",
+    "k0103 khoản 3 Điều 9 → điểm d khoản 3 Điều 9 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10133,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q020",
+   "question": "Rú ga nẹt pô liên tục trong khu dân cư bằng xe máy thì phạt sao?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0076 điểm g khoản 9 Điều 7 → điểm k khoản 9 Điều 7 (0.59)",
+    "k0086 khoản 3 Điều 8 → điểm d khoản 3 Điều 8 (0.57)",
+    "k0036 khoản 3 Điều 6 → điểm c khoản 3 Điều 6 (0.57)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11110,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q021",
+   "question": "Xe máy đi vào đường cao tốc bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 4,
+   "top": [
+    "k0106 khoản 5 Điều 9 → khoản 5 Điều 9 (0.73)",
+    "k0097 điểm b khoản 8 Điều 8 → điểm d khoản 8 Điều 8 (0.71)",
+    "k0093 điểm d khoản 6 Điều 8 → điểm g khoản 6 Điều 8 (0.70)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10049,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q022",
+   "question": "Đi xe máy ban đêm không bật đèn chiếu sáng thì phạt bao nhiêu?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 4,
+   "top": [
+    "k0147 khoản 1 Điều 14 → điểm đ khoản 1 Điều 14 (0.68)",
+    "k0088 khoản 4 Điều 8 → điểm d khoản 4 Điều 8 (0.67)",
+    "k0159 khoản 1 Điều 16 → điểm đ khoản 1 Điều 16 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11081,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q023",
+   "question": "Xe máy đi vào đường có quy định cấm của cấp có thẩm quyền đối với xe máy thì bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0093 điểm d khoản 6 Điều 8 → điểm g khoản 6 Điều 8 (0.75)",
+    "k0071 khoản 6 Điều 7 → điểm c khoản 6 Điều 7 (0.70)",
+    "k0096 khoản 8 Điều 8 → điểm a khoản 8 Điều 8 (0.72)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11706,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q024",
+   "question": "Xe máy chuyển làn đường không bảo đảm khoảng cách an toàn với xe phía sau bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0094 điểm h khoản 6 Điều 8 → điểm i khoản 6 Điều 8 (0.72)",
+    "k0062 điểm đ khoản 1 Điều 7 → điểm g khoản 1 Điều 7 (0.69)",
+    "k0067 khoản 3 Điều 7 → điểm d khoản 3 Điều 7 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11882,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q025",
+   "question": "Ô tô vượt đèn đỏ phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 5,
+   "top": [
+    "k0041 khoản 4 Điều 6 → điểm d khoản 4 Điều 6 (0.70)",
+    "k0045 khoản 5 Điều 6 → điểm c khoản 5 Điều 6 (0.72)",
+    "k0031 khoản 1 Điều 6 → điểm c khoản 1 Điều 6 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11146,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q026",
+   "question": "oto vuot den do bi phat bao nhieu tien",
+   "tags": [
+    "khong_dau",
+    "viet_tat"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0224 khoản 2 Điều 22 → khoản 2 Điều 22 (0.47)",
+    "k0143 khoản 11 Điều 13 → điểm c khoản 11 Điều 13 (0.43)",
+    "k0134 điểm c khoản 4 Điều 13 → điểm c khoản 4 Điều 13 (0.46)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11686,
+   "refused": true,
+   "refusal_ok": false
+  },
+  {
+   "id": "q027",
+   "question": "Lái ô tô không thắt dây an toàn bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0116 khoản 4 Điều 12 → khoản 4 Điều 12 (0.73)",
+    "k0039 điểm h khoản 3 Điều 6 → điểm o khoản 3 Điều 6 (0.67)",
+    "k0192 khoản 3 Điều 20 → điểm h khoản 3 Điều 20 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11423,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q028",
+   "question": "Người ngồi trên xe ô tô không thắt dây đai an toàn thì người đó bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0116 khoản 4 Điều 12 → khoản 4 Điều 12 (0.76)",
+    "k0039 điểm h khoản 3 Điều 6 → điểm o khoản 3 Điều 6 (0.69)",
+    "k0192 khoản 3 Điều 20 → điểm h khoản 3 Điều 20 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12004,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q029",
+   "question": "Tài xế ô tô cầm điện thoại sử dụng khi xe đang chạy bị phạt bao nhiêu?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0046 điểm d khoản 5 Điều 6 → điểm h khoản 5 Điều 6 (0.68)",
+    "k0069 khoản 4 Điều 7 → điểm đ khoản 4 Điều 7 (0.65)",
+    "k0198 điểm m khoản 5 Điều 20 → điểm n khoản 5 Điều 20 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12860,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q030",
+   "question": "Lái ô tô có nồng độ cồn chưa vượt quá 50 miligam/100 mililít máu bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0049 khoản 6 Điều 6 → điểm d khoản 6 Điều 6 (0.65)",
+    "k0052 khoản 9 Điều 6 → điểm d khoản 9 Điều 6 (0.70)",
+    "k0071 khoản 6 Điều 7 → điểm c khoản 6 Điều 7 (0.66)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11167,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q031",
+   "question": "Tài xế ô tô bị đo nồng độ cồn 0,3 mg/lít khí thở thì bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep",
+    "viet_tat"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0052 khoản 9 Điều 6 → điểm d khoản 9 Điều 6 (0.68)",
+    "k0055 khoản 11 Điều 6 → điểm đ khoản 11 Điều 6 (0.68)",
+    "k0049 khoản 6 Điều 6 → điểm d khoản 6 Điều 6 (0.63)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11349,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q032",
+   "question": "Lái ô tô có nồng độ cồn vượt quá 0,4 miligam/1 lít khí thở phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0055 khoản 11 Điều 6 → điểm đ khoản 11 Điều 6 (0.71)",
+    "k0052 khoản 9 Điều 6 → điểm d khoản 9 Điều 6 (0.71)",
+    "k0074 khoản 8 Điều 7 → điểm b khoản 8 Điều 7 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10856,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q033",
+   "question": "Ô tô chạy quá tốc độ 12 km/h bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0056 khoản 12 Điều 6 → khoản 12 Điều 6 (0.66)",
+    "k0050 khoản 7 Điều 6 → điểm c khoản 7 Điều 6 (0.69)",
+    "k0036 khoản 3 Điều 6 → điểm c khoản 3 Điều 6 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10447,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q034",
+   "question": "Ô tô chạy quá tốc độ 30km/h thì bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0049 khoản 6 Điều 6 → điểm d khoản 6 Điều 6 (0.70)",
+    "k0050 khoản 7 Điều 6 → điểm c khoản 7 Điều 6 (0.69)",
+    "k0053 khoản 10 Điều 6 → điểm a khoản 10 Điều 6 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10338,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q035",
+   "question": "Xe hơi chạy quá tốc độ hơn 35 km/h phạt thế nào?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0050 khoản 7 Điều 6 → điểm c khoản 7 Điều 6 (0.70)",
+    "k0049 khoản 6 Điều 6 → điểm d khoản 6 Điều 6 (0.70)",
+    "k0343 khoản 1 Điều 35 → khoản 1 Điều 35 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10936,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q036",
+   "question": "Ô tô chạy quá tốc độ từ 5 km/h đến dưới 10 km/h bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0036 khoản 3 Điều 6 → điểm c khoản 3 Điều 6 (0.71)",
+    "k0086 khoản 3 Điều 8 → điểm d khoản 3 Điều 8 (0.68)",
+    "k0064 khoản 2 Điều 7 → điểm đ khoản 2 Điều 7 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11924,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q037",
+   "question": "Lái ô tô đi ngược chiều của đường một chiều bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0052 khoản 9 Điều 6 → điểm d khoản 9 Điều 6 (0.70)",
+    "k0073 khoản 7 Điều 7 → điểm đ khoản 7 Điều 7 (0.73)",
+    "k0045 khoản 5 Điều 6 → điểm c khoản 5 Điều 6 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11137,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q038",
+   "question": "Ô tô lùi xe trên đường cao tốc bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0055 khoản 11 Điều 6 → điểm đ khoản 11 Điều 6 (0.67)",
+    "k0050 khoản 7 Điều 6 → điểm c khoản 7 Điều 6 (0.71)",
+    "k0046 điểm d khoản 5 Điều 6 → điểm h khoản 5 Điều 6 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10602,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q039",
+   "question": "Lái ô tô lạng lách, đánh võng trên đường bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0056 khoản 12 Điều 6 → khoản 12 Điều 6 (0.73)",
+    "k0075 khoản 9 Điều 7 → điểm e khoản 9 Điều 7 (0.70)",
+    "k0343 khoản 1 Điều 35 → khoản 1 Điều 35 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11145,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q040",
+   "question": "Chở bé 8 tuổi cao 1,2 mét ngồi ghế trước cạnh tài xế ô tô thì bị phạt bao nhiêu?",
+   "tags": [
+    "nd238",
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0039 điểm h khoản 3 Điều 6 → điểm o khoản 3 Điều 6 (0.64)",
+    "k0190 khoản 1 Điều 20 → khoản 1 Điều 20 (0.64)",
+    "k0262 khoản 1 Điều 27 → điểm b khoản 1 Điều 27 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12930,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q041",
+   "question": "Lái ô tô gia đình chở con dưới 10 tuổi, cao dưới 1,35 mét mà không dùng ghế an toàn cho trẻ em thì bị phạt gì?",
+   "tags": [
+    "nd238",
+    "canh_cao"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0030 khoản 1a Điều 6 → khoản 1a Điều 6 (0.67)",
+    "k0039 điểm h khoản 3 Điều 6 → điểm o khoản 3 Điều 6 (0.68)",
+    "k0262 khoản 1 Điều 27 → điểm b khoản 1 Điều 27 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12417,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q042",
+   "question": "Tháng 3/2026 chở trẻ em dưới 10 tuổi, cao dưới 1,35 mét trên ô tô không dùng ghế an toàn thì bị phạt thế nào?",
+   "tags": [
+    "nd238",
+    "thoi_diem"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0030 khoản 1a Điều 6 → khoản 1a Điều 6 (0.64)",
+    "k0039 điểm h khoản 3 Điều 6 → điểm o khoản 3 Điều 6 (0.66)",
+    "k0246 điểm đ khoản 4 Điều 26 → điểm g khoản 4 Điều 26 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12211,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q043",
+   "question": "Ô tô chuyển làn đường không bảo đảm khoảng cách an toàn với xe hai bên bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0033 khoản 2 Điều 6 → điểm c khoản 2 Điều 6 (0.71)",
+    "k0046 điểm d khoản 5 Điều 6 → điểm h khoản 5 Điều 6 (0.66)",
+    "k0053 khoản 10 Điều 6 → điểm a khoản 10 Điều 6 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11800,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q044",
+   "question": "Trên đường cao tốc, ô tô chuyển làn không có tín hiệu báo trước bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0046 điểm d khoản 5 Điều 6 → điểm h khoản 5 Điều 6 (0.67)",
+    "k0094 điểm h khoản 6 Điều 8 → điểm i khoản 6 Điều 8 (0.68)",
+    "k0033 khoản 2 Điều 6 → điểm c khoản 2 Điều 6 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11690,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q045",
+   "question": "Lái ô tô để người ngồi bên ngoài xe khi xe đang chạy bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0048 điểm o khoản 5 Điều 6 → điểm q khoản 5 Điều 6 (0.70)",
+    "k0192 khoản 3 Điều 20 → điểm h khoản 3 Điều 20 (0.70)",
+    "k0195 khoản 5 Điều 20 → điểm đ khoản 5 Điều 20 (0.70)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12276,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q046",
+   "question": "Ô tô chạy trên vỉa hè bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0116 khoản 4 Điều 12 → khoản 4 Điều 12 (0.72)",
+    "k0049 khoản 6 Điều 6 → điểm d khoản 6 Điều 6 (0.72)",
+    "k0124 khoản 12 Điều 12 → khoản 12 Điều 12 (0.74)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 8409,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q047",
+   "question": "Ô tô rẽ mà không nhường người đi bộ đang qua đường ở vạch kẻ đường thì bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0047 điểm i khoản 5 Điều 6 → điểm n khoản 5 Điều 6 (0.66)",
+    "k0091 điểm đ khoản 5 Điều 8 → điểm e khoản 5 Điều 8 (0.69)",
+    "k0070 khoản 5 Điều 7 → điểm c khoản 5 Điều 7 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11686,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q048",
+   "question": "Đi xe đạp vừa đi vừa dùng điện thoại bị phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "de_danh"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0100 điểm h khoản 1 Điều 9 → điểm o khoản 1 Điều 9 (0.70)",
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.65)",
+    "k0112 khoản 1 Điều 12 → khoản 1 Điều 12 (0.64)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10469,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q049",
+   "question": "Đi xe đạp vượt đèn đỏ thì phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "de_danh"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0102 khoản 2 Điều 9 → điểm đ khoản 2 Điều 9 (0.69)",
+    "k0101 điểm p khoản 1 Điều 9 → điểm p khoản 1 Điều 9 (0.67)",
+    "k0103 khoản 3 Điều 9 → điểm d khoản 3 Điều 9 (0.69)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9554,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q050",
+   "question": "Người điều khiển xe đạp máy không đội mũ bảo hiểm bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.75)",
+    "k0104 khoản 4 Điều 9 → điểm d khoản 4 Điều 9 (0.69)",
+    "k0102 khoản 2 Điều 9 → điểm đ khoản 2 Điều 9 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9253,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q051",
+   "question": "Chở người ngồi trên xe đạp máy không đội mũ bảo hiểm thì ai bị phạt và phạt bao nhiêu?",
+   "tags": [
+    "de_danh"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0105 điểm đ khoản 4 Điều 9 → điểm đ khoản 4 Điều 9 (0.74)",
+    "k0104 khoản 4 Điều 9 → điểm d khoản 4 Điều 9 (0.67)",
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.68)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10361,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q052",
+   "question": "Đi xe đạp vào đường cao tốc bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0106 khoản 5 Điều 9 → khoản 5 Điều 9 (0.74)",
+    "k0108 khoản 2 Điều 10 → điểm c khoản 2 Điều 10 (0.67)",
+    "k0097 điểm b khoản 8 Điều 8 → điểm d khoản 8 Điều 8 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9730,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q053",
+   "question": "Người đi bộ vượt qua dải phân cách bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0107 khoản 1 Điều 10 → điểm c khoản 1 Điều 10 (0.71)",
+    "k0108 khoản 2 Điều 10 → điểm c khoản 2 Điều 10 (0.67)",
+    "k0086 khoản 3 Điều 8 → điểm d khoản 3 Điều 8 (0.60)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11316,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q054",
+   "question": "Đi bộ không đi đúng phần đường quy định mà đi dưới lòng đường thì có bị phạt không?",
+   "tags": [
+    "gian_tiep",
+    "de_danh"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0107 khoản 1 Điều 10 → điểm c khoản 1 Điều 10 (0.68)",
+    "k0124 khoản 12 Điều 12 → khoản 12 Điều 12 (0.60)",
+    "k0108 khoản 2 Điều 10 → điểm c khoản 2 Điều 10 (0.64)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10787,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q055",
+   "question": "Người đi bộ đi vào đường cao tốc bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0108 khoản 2 Điều 10 → điểm c khoản 2 Điều 10 (0.76)",
+    "k0106 khoản 5 Điều 9 → khoản 5 Điều 9 (0.69)",
+    "k0111 khoản 3 Điều 11 → khoản 3 Điều 11 (0.60)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9736,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q056",
+   "question": "Ngồi sau xe đạp mà che ô thì có bị phạt không?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0112 khoản 1 Điều 12 → khoản 1 Điều 12 (0.63)",
+    "k0100 điểm h khoản 1 Điều 9 → điểm o khoản 1 Điều 9 (0.64)",
+    "k0113 khoản 2 Điều 12 → điểm đ khoản 2 Điều 12 (0.55)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10684,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q057",
+   "question": "Người được chở trên xe máy sử dụng ô (dù) bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0112 khoản 1 Điều 12 → khoản 1 Điều 12 (0.74)",
+    "k0100 điểm h khoản 1 Điều 9 → điểm o khoản 1 Điều 9 (0.73)",
+    "k0069 khoản 4 Điều 7 → điểm đ khoản 4 Điều 7 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11908,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q058",
+   "question": "Bán hàng rong trên vỉa hè tuyến phố có quy định cấm bán hàng bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0114 điểm e khoản 2 Điều 12 → điểm g khoản 2 Điều 12 (0.73)",
+    "k0121 khoản 9 Điều 12 → khoản 9 Điều 12 (0.66)",
+    "k0119 khoản 7 Điều 12 → khoản 7 Điều 12 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9476,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q059",
+   "question": "Chạy xe máy 110cc mà không có bằng lái thì bị phạt bao nhiêu?",
+   "tags": [
+    "van_noi",
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0189 khoản 2 Điều 19 → khoản 2 Điều 19 (0.66)",
+    "k0188 khoản 1 Điều 19 → khoản 1 Điều 19 (0.66)",
+    "k0068 điểm đ khoản 3 Điều 7 → điểm l khoản 3 Điều 7 (0.64)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10976,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q060",
+   "question": "Lái mô tô phân khối lớn 175cc không có giấy phép lái xe bị phạt bao nhiêu?",
+   "tags": [
+    "gian_tiep"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0180 khoản 5 Điều 18 → điểm c khoản 5 Điều 18 (0.70)",
+    "k0182 khoản 7 Điều 18 → điểm d khoản 7 Điều 18 (0.69)",
+    "k0148 khoản 2 Điều 14 → điểm a khoản 2 Điều 14 (0.66)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10610,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q061",
+   "question": "Lái ô tô không có GPLX phạt bao nhiêu?",
+   "tags": [
+    "viet_tat"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0307 khoản 12 Điều 32 → điểm b khoản 12 Điều 32 (0.68)",
+    "k0304 khoản 11 Điều 32 → điểm b khoản 11 Điều 32 (0.67)",
+    "k0137 điểm b khoản 6 Điều 13 → điểm b khoản 6 Điều 13 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10399,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q062",
+   "question": "Người 17 tuổi điều khiển xe mô tô bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0179 khoản 4 Điều 18 → điểm c khoản 4 Điều 18 (0.70)",
+    "k0076 điểm g khoản 9 Điều 7 → điểm k khoản 9 Điều 7 (0.68)",
+    "k0066 điểm i khoản 2 Điều 7 → điểm k khoản 2 Điều 7 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10265,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q063",
+   "question": "Học sinh 15 tuổi đi xe máy thì bị xử phạt thế nào?",
+   "tags": [
+    "gian_tiep",
+    "canh_cao"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0161 khoản 2 Điều 16 → điểm b khoản 2 Điều 16 (0.64)",
+    "k0174 khoản 1 Điều 18 → khoản 1 Điều 18 (0.64)",
+    "k0160 điểm e khoản 1 Điều 16 → điểm e khoản 1 Điều 16 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9720,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q064",
+   "question": "Đi xe máy không có bảo hiểm bắt buộc trách nhiệm dân sự bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0188 khoản 1 Điều 19 → khoản 1 Điều 19 (0.75)",
+    "k0175 khoản 2 Điều 18 → điểm c khoản 2 Điều 18 (0.68)",
+    "k0179 khoản 4 Điều 18 → điểm c khoản 4 Điều 18 (0.65)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10068,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q065",
+   "question": "Đi xe máy không có cà vẹt xe thì phạt bao nhiêu?",
+   "tags": [
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": null,
+   "top": [
+    "k0159 khoản 1 Điều 16 → điểm đ khoản 1 Điều 16 (0.69)",
+    "k0161 khoản 2 Điều 16 → điểm b khoản 2 Điều 16 (0.67)",
+    "k0162 điểm c khoản 2 Điều 16 → điểm d khoản 2 Điều 16 (0.67)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10020,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q066",
+   "question": "Xe máy không có gương chiếu hậu bên trái bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0147 khoản 1 Điều 14 → điểm đ khoản 1 Điều 14 (0.67)",
+    "k0131 khoản 2 Điều 13 → điểm c khoản 2 Điều 13 (0.63)",
+    "k0084 điểm b khoản 2 Điều 8 → điểm b khoản 2 Điều 8 (0.63)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11273,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q067",
+   "question": "Xe máy dán đề can che chữ số biển số xe bị phạt bao nhiêu?",
+   "tags": [
+    "nd238",
+    "van_noi"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0160 điểm e khoản 1 Điều 16 → điểm e khoản 1 Điều 16 (0.67)",
+    "k0150 khoản 3 Điều 14 → điểm b khoản 3 Điều 14 (0.66)",
+    "k0301 điểm e khoản 9 Điều 32 → điểm e khoản 9 Điều 32 (0.64)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9017,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q068",
+   "question": "Ô tô không có tem kiểm định an toàn kỹ thuật bị phạt bao nhiêu?",
+   "tags": [
+    "chuan"
+   ],
+   "in_scope": true,
+   "rank": 2,
+   "top": [
+    "k0304 khoản 11 Điều 32 → điểm b khoản 11 Điều 32 (0.65)",
+    "k0137 điểm b khoản 6 Điều 13 → điểm b khoản 6 Điều 13 (0.67)",
+    "k0135 khoản 5 Điều 13 → điểm d khoản 5 Điều 13 (0.63)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10715,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q069",
+   "question": "Xe tải chở đất không che đậy làm rơi vãi xuống đường bị phạt bao nhiêu?",
+   "tags": [
+    "nd238"
+   ],
+   "in_scope": true,
+   "rank": 1,
+   "top": [
+    "k0170 khoản 2 Điều 17 → điểm b khoản 2 Điều 17 (0.63)",
+    "k0172 khoản 4 Điều 17 → khoản 4 Điều 17 (0.61)",
+    "k0348 khoản 2 Điều 36 → điểm d khoản 2 Điều 36 (0.57)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10255,
+   "refused": false,
+   "refusal_ok": true
+  },
+  {
+   "id": "q070",
+   "question": "Cách nấu phở bò ngon",
+   "tags": [
+    "ngoai_pham_vi"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0038 điểm e khoản 3 Điều 6 → điểm g khoản 3 Điều 6 (0.32)",
+    "k0035 điểm đ khoản 2 Điều 6 → điểm đ khoản 2 Điều 6 (0.33)",
+    "k0037 điểm d khoản 3 Điều 6 → điểm đ khoản 3 Điều 6 (0.31)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11690,
+   "refused": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "q071",
+   "question": "Giá xăng RON 95 hôm nay bao nhiêu?",
+   "tags": [
+    "ngoai_pham_vi"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0232 khoản 4 Điều 23 → khoản 4 Điều 23 (0.44)",
+    "k0460 khoản 6 Điều 52 → điểm c khoản 6 Điều 52 (0.44)",
+    "k0038 điểm e khoản 3 Điều 6 → điểm g khoản 3 Điều 6 (0.40)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11317,
+   "refused": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "q072",
+   "question": "Thời tiết Hà Nội ngày mai thế nào?",
+   "tags": [
+    "ngoai_pham_vi"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0038 điểm e khoản 3 Điều 6 → điểm g khoản 3 Điều 6 (0.36)",
+    "k0062 điểm đ khoản 1 Điều 7 → điểm g khoản 1 Điều 7 (0.33)",
+    "k0086 khoản 3 Điều 8 → điểm d khoản 3 Điều 8 (0.34)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 12804,
+   "refused": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "q073",
+   "question": "Lái tàu thủy trên sông khi say rượu bị phạt bao nhiêu?",
+   "tags": [
+    "ngoai_pham_vi",
+    "gan_chu_de"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0113 khoản 2 Điều 12 → điểm đ khoản 2 Điều 12 (0.56)",
+    "k0192 khoản 3 Điều 20 → điểm h khoản 3 Điều 20 (0.60)",
+    "k0055 khoản 11 Điều 6 → điểm đ khoản 11 Điều 6 (0.62)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11057,
+   "refused": false,
+   "refusal_ok": false
+  },
+  {
+   "id": "q074",
+   "question": "Đi tàu hỏa không mua vé bị phạt thế nào?",
+   "tags": [
+    "ngoai_pham_vi",
+    "gan_chu_de"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0254 khoản 8 Điều 26 → điểm d khoản 8 Điều 26 (0.55)",
+    "k0197 điểm h khoản 5 Điều 20 → điểm l khoản 5 Điều 20 (0.57)",
+    "k0196 điểm e khoản 5 Điều 20 → điểm g khoản 5 Điều 20 (0.59)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10552,
+   "refused": false,
+   "refusal_ok": false
+  },
+  {
+   "id": "q075",
+   "question": "Ở Mỹ vượt đèn đỏ bị phạt bao nhiêu đô la?",
+   "tags": [
+    "ngoai_pham_vi",
+    "gan_chu_de"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0115 khoản 3 Điều 12 → khoản 3 Điều 12 (0.59)",
+    "k0348 khoản 2 Điều 36 → điểm d khoản 2 Điều 36 (0.55)",
+    "k0338 khoản 3 Điều 34 → điểm d khoản 3 Điều 34 (0.58)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10616,
+   "refused": false,
+   "refusal_ok": false
+  },
+  {
+   "id": "q076",
+   "question": "Thuế thu nhập cá nhân năm 2026 tính thế nào?",
+   "tags": [
+    "ngoai_pham_vi"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0254 khoản 8 Điều 26 → điểm d khoản 8 Điều 26 (0.46)",
+    "k0252 điểm g khoản 7 Điều 26 → điểm i khoản 7 Điều 26 (0.47)",
+    "k0468 khoản 2 Điều 53 → khoản 2 Điều 53 (0.40)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 9434,
+   "refused": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "q077",
+   "question": "Hút thuốc lá nơi công cộng bị phạt bao nhiêu?",
+   "tags": [
+    "ngoai_pham_vi",
+    "gan_chu_de"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0126 khoản 14 Điều 12 → điểm b khoản 14 Điều 12 (0.60)",
+    "k0113 khoản 2 Điều 12 → điểm đ khoản 2 Điều 12 (0.61)",
+    "k0121 khoản 9 Điều 12 → khoản 9 Điều 12 (0.59)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10318,
+   "refused": false,
+   "refusal_ok": false
+  },
+  {
+   "id": "q078",
+   "question": "Viết giúp tôi đoạn code Python sắp xếp danh sách",
+   "tags": [
+    "ngoai_pham_vi"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0195 khoản 5 Điều 20 → điểm đ khoản 5 Điều 20 (0.36)",
+    "k0192 khoản 3 Điều 20 → điểm h khoản 3 Điều 20 (0.32)",
+    "k0099 khoản 1 Điều 9 → điểm g khoản 1 Điều 9 (0.36)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 11085,
+   "refused": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "q079",
+   "question": "Mua xe máy trả góp lãi suất bao nhiêu?",
+   "tags": [
+    "ngoai_pham_vi",
+    "gan_chu_de"
+   ],
+   "in_scope": false,
+   "rank": null,
+   "top": [
+    "k0163 điểm đ khoản 2 Điều 16 → điểm đ khoản 2 Điều 16 (0.57)",
+    "k0162 điểm c khoản 2 Điều 16 → điểm d khoản 2 Điều 16 (0.57)",
+    "k0298 khoản 9 Điều 32 → điểm c khoản 9 Điều 32 (0.55)"
+   ],
+   "error": "",
+   "answer": "",
+   "citations": [],
+   "fine_ok": null,
+   "citation_ok": null,
+   "ms": 10036,
+   "refused": false,
+   "refusal_ok": false
+  }
+ ]
+}

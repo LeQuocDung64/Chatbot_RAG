@@ -3,6 +3,7 @@
 # Bước 5.4: --save TÊN ghi cấu hình + điểm số + từng câu vào eval/results/<ngày>_<TÊN>.json làm mốc so sánh.
 # Bước 6.1: --chunking char|khoan chọn collection (cách cắt chunk) để chấm.
 # Bước 6.2: --retrieval semantic|hybrid chọn cách tìm (theo nghĩa / lai nghĩa + BM25).
+# Bước 6.3: --rerank on|off bật / tắt reranker xếp lại ứng viên.
 
 import argparse
 import hashlib
@@ -18,6 +19,7 @@ from datetime import date
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL, ROOT_DIR
 from src.indexing.build_index import CHUNKINGS, chunking, collection_name
 from src.rag.hybrid import RETRIEVALS, retrieval
+from src.rag.rerank import RERANK_MODEL, RERANK_MODES, rerank_on
 from src.rag.pipeline import MIN_SCORE, TOP_K, LLMError, ask, best_score, positions, retrieve
 
 TESTSET_FILE = ROOT_DIR / "eval" / "testset.jsonl"
@@ -191,6 +193,7 @@ def run_config(retrieval_only: bool, n: int, rpm: float, pacer, elapsed_s: float
     return {"date": date.today().isoformat(), "mode": "retrieval_only" if retrieval_only else "full",
             "gemini_model": None if retrieval_only else GEMINI_MODEL, "embedding_model": EMBEDDING_MODEL,
             "chunking": chunking(), "collection": collection_name(), "retrieval": retrieval(),
+            "rerank_model": RERANK_MODEL if rerank_on() else None,
             "chunk_size": CHUNKINGS[chunking()]["chunk_size"], "chunk_overlap": CHUNKINGS[chunking()]["chunk_overlap"],
             "top_k": TOP_K, "min_score": MIN_SCORE, "questions": n,
             "testset_sha256": hashlib.sha256(TESTSET_FILE.read_bytes()).hexdigest()[:12],
@@ -250,11 +253,14 @@ def main() -> None:
     p.add_argument("--save", metavar="TÊN", help="lưu kết quả vào eval/results/<ngày>_<TÊN>.json")
     p.add_argument("--chunking", choices=list(CHUNKINGS), help="cách cắt chunk / collection (mặc định: biến CHUNKING)")
     p.add_argument("--retrieval", choices=list(RETRIEVALS), help="cách tìm chunk (mặc định: biến RETRIEVAL)")
+    p.add_argument("--rerank", choices=list(RERANK_MODES), help="bật / tắt reranker (mặc định: biến RERANK)")
     args = p.parse_args()
     if args.chunking:
         os.environ["CHUNKING"] = args.chunking   # đặt trước lần retrieve đầu tiên (collection mở lười)
     if args.retrieval:
         os.environ["RETRIEVAL"] = args.retrieval
+    if args.rerank:
+        os.environ["RERANK"] = args.rerank
 
     rows = load_testset()
     if args.ids:
