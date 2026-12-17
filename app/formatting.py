@@ -72,3 +72,10 @@ def source_markdown(src: dict) -> str:
             parts.append("*(Bản gốc không có vị trí này: được bổ sung mới bởi Nghị định số 238/2026/NĐ-CP)*")
         parts += [law_line(x) for x in o.get("cau_dan", []) + o.get("lines", [])]
     return "\n\n".join(parts)   # dòng trống giữa các đoạn: markdown không dồn thành 1 đoạn
+
+
+# Bước 4.3: thời gian xử lý -> "⏱️ 2,3 giây · tìm kiếm 85 ms · Gemini 2150 ms" (câu bị chặn trước Gemini: llm_ms = 0)
+def latency_text(lat: dict) -> str:
+    total = f"{lat['total_ms'] / 1000:.1f}".replace(".", ",")
+    gemini = f"Gemini {lat['llm_ms']} ms" if lat["llm_ms"] else "không gọi Gemini"
+    return f"⏱️ {total} giây · tìm kiếm {lat['retrieve_ms']} ms · {gemini}"

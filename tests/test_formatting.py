@@ -1,10 +1,10 @@
-# Bước 4.1: định dạng câu trả lời trên giao diện (chỉ thêm markdown, không đổi chữ)
+# Bước 4.1-4.3: định dạng câu trả lời trên giao diện (chỉ thêm markdown, không đổi chữ)
 import re
 
 import pytest
 
-from app.formatting import (citation_badges, escape_md, format_answer, law_line, source_markdown, source_title,
-                            split_points, vn_date)
+from app.formatting import (citation_badges, escape_md, format_answer, latency_text, law_line, source_markdown,
+                            source_title, split_points, vn_date)
 
 ONE = "Phạt tiền từ 400.000 đồng đến 600.000 đồng (điểm h khoản 2 Điều 7 Nghị định 168/2024/NĐ-CP)."
 TWO = ONE + " Người được chở không đội mũ: phạt tiền từ 400.000 đồng đến 600.000 đồng (điểm b khoản 5 Điều 12)."
@@ -85,3 +85,12 @@ def test_source_markdown_dated_question():
 
 def test_vn_date():
     assert vn_date("2026-08-15") == "15/8/2026" and vn_date("2027-01-01") == "1/1/2027" and vn_date("") == "theo điều kiện"
+
+
+# Bước 4.3: dòng thời gian xử lý (dấu phẩy thập phân kiểu Việt Nam; câu bị chặn trước Gemini)
+@pytest.mark.parametrize("lat, expected", [
+    ({"retrieve_ms": 85, "llm_ms": 2150, "total_ms": 2300}, "⏱️ 2,3 giây · tìm kiếm 85 ms · Gemini 2150 ms"),
+    ({"retrieve_ms": 80, "llm_ms": 0, "total_ms": 82}, "⏱️ 0,1 giây · tìm kiếm 80 ms · không gọi Gemini"),
+], ids=["gemini", "no-gemini"])
+def test_latency_text(lat, expected):
+    assert latency_text(lat) == expected
