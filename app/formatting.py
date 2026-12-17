@@ -30,3 +30,45 @@ def format_answer(text: str) -> str:
 # Trích dẫn -> nhãn xanh của Streamlit, ví dụ :blue-badge[điểm h khoản 2 Điều 7]
 def citation_badges(citations: list[str]) -> str:
     return " ".join(f":blue-badge[{escape_md(c)}]" for c in citations)
+
+
+# ---------- bước 4.2: khung nguyên văn luật (lấy thẳng từ "sources" của API, không qua Gemini) ----------
+
+LOAI_TEXT = {"sua_doi": "sửa đổi, bổ sung", "bo_sung": "bổ sung", "bai_bo": "bãi bỏ"}   # giống src/rag/pipeline.py
+LIST_START_RE = re.compile(r"^(\d+)\.(?=\s)")   # "2. Phạt tiền..." -> markdown hiểu là danh sách đánh số, tự đánh lại số
+
+
+# 1 dòng luật -> markdown hiện đúng nguyên văn: chặn ký tự đặc biệt và chặn biến "2." thành danh sách
+def law_line(line: str) -> str:
+    return LIST_START_RE.sub(r"\1\\.", escape_md(line))
+
+
+# "2026-08-15" -> "15/8/2026"; rỗng -> "theo điều kiện" (hiệu lực riêng không có ngày cụ thể)
+def vn_date(iso: str) -> str:
+    if not iso:
+        return "theo điều kiện"
+    y, m, d = iso.split("-")
+    return f"{int(d)}/{int(m)}/{y}"
+
+
+# Tiêu đề khung: "Xem nguyên văn: điểm h khoản 2 Điều 7 · Nghị định 168/2024/NĐ-CP"
+def source_title(src: dict) -> str:
+    return f"Xem nguyên văn: {src['vi_tri']} · {src['van_ban']}"
+
+
+# Nội dung khung: câu dẫn khoản + nội dung (nguyên văn), ghi chú sửa đổi, hiệu lực riêng, chuyển tiếp, bản trước sửa đổi
+def source_markdown(src: dict) -> str:
+    parts = [law_line(x) for x in src.get("cau_dan", []) + src.get("noi_dung", [])]
+    notes = [f"Được {LOAI_TEXT.get(n['loai'], n['loai'])} bởi {n['can_cu']}" for n in src.get("sua_doi", [])]
+    notes += [f"Hiệu lực riêng: từ {vn_date(r['tu_ngay'])} ({r['can_cu']})" for r in src.get("hieu_luc", [])]
+    parts += [f"*({escape_md(n)})*" for n in notes]
+    if t := src.get("chuyen_tiep"):   # vị trí bị NĐ 238 sửa + câu hỏi có thời điểm
+        parts.append(f"**Quy định chuyển tiếp** ({t['vi_tri']} {escape_md(t['van_ban'])}, "
+                     f"hiệu lực từ {vn_date(t['hieu_luc_tu'])}):")
+        parts += [law_line(x) for x in t["nguyen_van"]]
+    if o := src.get("truoc_sua_doi"):
+        parts.append("**Nguyên văn trước sửa đổi** (Nghị định 168/2024/NĐ-CP bản gốc):")
+        if o["moi"]:
+            parts.append("*(Bản gốc không có vị trí này: được bổ sung mới bởi Nghị định số 238/2026/NĐ-CP)*")
+        parts += [law_line(x) for x in o.get("cau_dan", []) + o.get("lines", [])]
+    return "\n\n".join(parts)   # dòng trống giữa các đoạn: markdown không dồn thành 1 đoạn

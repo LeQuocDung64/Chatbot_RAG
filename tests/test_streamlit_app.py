@@ -7,6 +7,10 @@ import requests
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).parents[1] / "app" / "streamlit_app.py")   # AppTest tính đường dẫn tương đối theo thư mục tests/
+SOURCE = {"vi_tri": "điểm h khoản 2 Điều 7", "van_ban": "Nghị định 168/2024/NĐ-CP",
+          "cau_dan": ["2. Phạt tiền từ 400.000 đồng đến 600.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:"],
+          "noi_dung": ["h) Không đội “mũ bảo hiểm cho người đi mô tô, xe máy”;"], "sua_doi": [], "hieu_luc": [],
+          "chuyen_tiep": None, "truoc_sua_doi": None}
 ANSWER = "Phạt tiền từ 400.000 đồng đến 600.000 đồng (điểm h khoản 2 Điều 7 Nghị định 168/2024/NĐ-CP)."
 
 
@@ -25,7 +29,8 @@ def fake_api(monkeypatch):
         def json(self):
             if "phở" in self.question:   # câu ngoài phạm vi -> từ chối
                 return {"answer": "Không có thông tin trong văn bản được cung cấp.", "refused": True, "citations": []}
-            return {"answer": ANSWER, "refused": False, "citations": ["điểm h khoản 2 Điều 7"]}
+            return {"answer": ANSWER, "refused": False, "citations": ["điểm h khoản 2 Điều 7"], "sources": [SOURCE],
+                    "not_found": []}
 
     def fake_post(url, json, timeout):
         calls.append((url, json))
@@ -52,10 +57,15 @@ def test_ask_shows_answer_and_keeps_history(fake_api, monkeypatch):
     reply = at.chat_message[1]
     assert "**400.000 đồng**" in reply.markdown[0].value                     # số tiền tô đậm
     assert ":blue-badge[điểm h khoản 2 Điều 7]" in reply.markdown[1].value   # trích dẫn thành nhãn
+    box = reply.expander[0]                                                   # 4.2: khung nguyên văn
+    assert box.label == "Xem nguyên văn: điểm h khoản 2 Điều 7 · Nghị định 168/2024/NĐ-CP"
+    assert box.markdown[0].value.startswith("2\\. Phạt tiền từ 400.000 đồng")
 
     at.chat_input[0].set_value("Cách nấu phở bò ngon").run()   # câu thứ 2: lịch sử vẫn còn, từ chối hiện khung thông báo
     assert [m.name for m in at.chat_message] == ["user", "assistant", "user", "assistant"]
     assert at.chat_message[3].info[0].value == "Không có thông tin trong văn bản được cung cấp."
+    assert len(at.chat_message[3].expander) == 0                             # từ chối: không có khung nguyên văn
+    assert len(at.chat_message[1].expander) == 1                             # vẽ lại lịch sử: khung câu 1 vẫn còn
     assert len(fake_api) == 2
 
 

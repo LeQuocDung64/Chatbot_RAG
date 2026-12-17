@@ -153,7 +153,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 ## Giai đoạn 4: Giao diện Streamlit (~2 ngày)
 
 - [x] 4.1 Ô chat, gọi API bằng `requests` (URL đọc từ biến môi trường `API_URL`): `app/streamlit_app.py`, `st.chat_input` + `st.chat_message`, lịch sử chat trong `st.session_state`; giao diện chỉ gọi HTTP, không import `src/`; mặc định `http://127.0.0.1:8000`, timeout 120 s. Chạy thật: mũ bảo hiểm → điểm h khoản 2 Điều 7; phở → từ chối, lịch sử giữ 2 lượt. Giao diện: theme xanh lam có cả chế độ sáng và tối, theo cài đặt máy (`.streamlit/config.toml`), sidebar nguồn luật + nút xóa hội thoại, câu trả lời nhiều ý thành gạch đầu dòng, số tiền in đậm, trích dẫn thành nhãn, từ chối hiện khung thông báo (`app/formatting.py`, chỉ thêm markdown, không đổi chữ). 12 test giao diện + định dạng (98 pass)
-- [ ] 4.2 Câu trả lời ở trên, `st.expander` chứa từng đoạn luật gốc + Điều/Khoản
+- [x] 4.2 Câu trả lời ở trên, `st.expander` chứa từng đoạn luật gốc + Điều/Khoản: mỗi vị trí trích dẫn 1 khung (lấy từ `sources` của API, không qua Gemini): câu dẫn khoản + nội dung điểm, ghi chú sửa đổi, hiệu lực riêng; câu hỏi có thời điểm thêm Điều 21 NĐ 238 + nguyên văn trước sửa đổi. Chặn markdown biến "3. Phạt tiền" thành danh sách đánh số. Chạy thật: ghế trẻ em tháng 3/2026 → 5 dòng hiển thị khớp tuyệt đối `law_text.json` / `law_text_old.json` / `transition.json`. 9 test mới (107 pass)
 - [ ] 4.3 Hiển thị latency, báo lỗi thân thiện khi API không chạy
 
 ---
