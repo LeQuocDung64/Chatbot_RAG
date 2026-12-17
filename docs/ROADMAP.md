@@ -160,7 +160,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ## Giai đoạn 5: Bộ test và đánh giá (~1 tuần)
 
-- [ ] 5.1 `eval/testset.jsonl`: 50–100 câu `{question, expected_dieu, expected_khoan, expected_fine, in_scope}`
+- [x] 5.1 `eval/testset.jsonl`: 50–100 câu `{question, expected_dieu, expected_khoan, expected_fine, in_scope}`
   - ~10–15% câu ngoài phạm vi
   - Nhiều cách diễn đạt: văn nói, viết tắt, hỏi gián tiếp
   - **Có câu hỏi về các điểm NĐ 238 sửa đổi** (để kiểm tra chatbot không trả lời theo bản cũ)
