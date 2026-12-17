@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
 from src.indexing.build_index import LAW_TEXT_FILE, LAW_TEXT_OLD_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
+from src.rag.hybrid import BM25, retrieval, rrf
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
 # Bước 2.4: top-1 dưới ngưỡng -> từ chối luôn, không gọi Gemini. Chọn theo đo đạc (18 câu trong luật: thấp nhất 0,522;
@@ -131,9 +132,25 @@ def collection():
     return col
 
 
-# Tìm k chunk gần câu hỏi nhất trong Chroma (Retrieve)
+# Bước 6.2: chỉ mục BM25 trên đúng các chunk của collection đang dùng, tạo 1 lần (473 chunk: dưới 1 giây)
+@lru_cache(maxsize=1)
+def bm25_index() -> BM25:
+    got = collection().get(include=["documents"])
+    return BM25(got["ids"], got["documents"])
+
+
+# Cosine cao nhất trong các chunk tìm được: dùng cho ngưỡng từ chối MIN_SCORE (hybrid xếp theo RRF nên
+# chunk đứng đầu không chắc là chunk có cosine cao nhất)
+def best_score(hits: list) -> float:
+    return max((h.score for h in hits), default=0.0)
+
+
+# Tìm k chunk liên quan nhất (Retrieve). semantic: theo cosine; hybrid (6.2): gộp hạng cosine + hạng BM25 bằng RRF.
+# Hit.score luôn là cosine (để so ngưỡng), thứ tự trả về mới là thứ tự RRF
 def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
-    res = collection().query(query_embeddings=[embed_query(question).tolist()], n_results=k,
+    hybrid = retrieval() == "hybrid"
+    n = collection().count() if hybrid else k   # hybrid: lấy cosine của mọi chunk để xếp hạng đầy đủ
+    res = collection().query(query_embeddings=[embed_query(question).tolist()], n_results=n,
                                  include=["documents", "metadatas", "distances"])
     hits = []
     for cid, dist, meta, doc in zip(res["ids"][0], res["distances"][0], res["metadatas"][0],
@@ -147,6 +164,10 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
                         hieu_luc=json.loads(meta.get("hieu_luc", "[]")),    # bước 2.0d
                         khoan=json.loads(meta.get("khoan", "[]")),
                         diem=json.loads(meta.get("diem", "[]"))))
+    if hybrid:
+        by_id = {h.chunk_id: h for h in hits}
+        order = rrf([[h.chunk_id for h in hits], bm25_index().rank(question)])
+        hits = [by_id[c] for c in order[:k]]
     return hits
 
 
@@ -397,7 +418,7 @@ def ask(question: str, k: int = TOP_K, min_score: float = MIN_SCORE) -> Answer:
     t0 = time.perf_counter()
     hits = retrieve(question, k)
     t1 = time.perf_counter()
-    if not hits or hits[0].score < min_score:   # bước 2.4: không chunk nào đủ liên quan -> từ chối, không gọi Gemini
+    if best_score(hits) < min_score:   # bước 2.4: không chunk nào đủ liên quan -> từ chối, không gọi Gemini
         return Answer(question, NO_INFO, hits,
                       {"retrieve_ms": round((t1 - t0) * 1000), "llm_ms": 0, "prompt_chars": 0},
                       llm_skipped=True)
