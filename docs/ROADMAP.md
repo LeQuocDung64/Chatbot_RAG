@@ -169,7 +169,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
   - **Answer accuracy**: mức phạt khớp đáp án (regex số tiền)
   - **Citation accuracy**: trích dẫn đúng Điều/Khoản
   - **Refusal accuracy**: câu ngoài phạm vi bị từ chối đúng
-- [ ] 5.3 Delay + retry vì gói miễn phí Gemini giới hạn số request/phút
+- [x] 5.3 Delay + retry vì gói miễn phí Gemini giới hạn số request/phút
 - [ ] 5.4 Lưu kết quả baseline vào `eval/results/`
 
 ---

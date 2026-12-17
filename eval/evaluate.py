@@ -1,11 +1,11 @@
 # Bước 5.2: chấm chatbot trên eval/testset.jsonl bằng 4 thước đo: Hit@k, mức phạt, trích dẫn, từ chối.
-# Chạy:  python -X utf8 -m eval.evaluate --retrieval-only     (chỉ tìm kiếm, không gọi Gemini, vài giây)
-#        python -X utf8 -m eval.evaluate --limit 5             (gọi Gemini cho 5 câu đầu)
-#        python -X utf8 -m eval.evaluate --ids q003,q041       (chỉ chấm vài câu)
+# Bước 5.3: giãn nhịp gọi Gemini theo giới hạn lượt/phút của gói miễn phí + chờ lâu rồi hỏi lại khi vẫn hết lượt.
+
 import argparse
 import json
 import re
 import sys
+import time
 
 from src.config import ROOT_DIR
 from src.rag.pipeline import MIN_SCORE, TOP_K, LLMError, ask, positions, retrieve
@@ -13,6 +13,54 @@ from src.rag.pipeline import MIN_SCORE, TOP_K, LLMError, ask, positions, retriev
 TESTSET_FILE = ROOT_DIR / "eval" / "testset.jsonl"
 HIT_KS = (1, 3, 5)
 AMOUNT_RE = re.compile(r"\d{1,3}(?:\.\d{3})+")   # 400.000, 18.000.000 (số tiền viết kiểu Việt Nam)
+RPM = 10                                      # lượt gọi Gemini tối đa mỗi phút (đổi bằng --rpm)
+RETRY_KINDS = ("quota", "overloaded", "timeout")   # lỗi tạm thời: chờ rồi hỏi lại
+RETRY_WAITS = (30, 60)                        # giây hỏi lại thứ 2, thứ 3 (SDK đã thử nhanh 2-4-8 s)
+
+
+# Giãn nhịp: 2 lần gọi Gemini cách nhau ít nhất 60/rpm giây, tính từ lúc BẮT ĐẦU lần gọi trước
+class Pacer:
+    def __init__(self, rpm: float, clock=time.monotonic, sleep=time.sleep):
+        self.gap = 60 / rpm if rpm else 0.0
+        self.clock, self.sleep = clock, sleep
+        self.last = None              
+        self.calls = self.retries = 0
+        self.waited = 0.0             # tổng giây đã chờ (giãn nhịp + chờ hỏi lại)
+
+    # Chờ cho đủ khoảng cách với lần gọi trước
+    def wait(self) -> None:
+        if self.last is not None:
+            self.pause(self.gap - (self.clock() - self.last))
+
+    # Chờ s giây (bỏ qua nếu s <= 0) và cộng vào tổng thời gian chờ
+    def pause(self, s: float) -> None:
+        if s > 0:
+            self.sleep(s)
+            self.waited += s
+
+    # Ghi nhận 1 lần gọi Gemini bắt đầu lúc start
+    def mark(self, start: float) -> None:
+        self.last, self.calls = start, self.calls + 1
+
+
+# Hỏi 1 câu có giãn nhịp; lỗi tạm thời thì chờ RETRY_WAITS rồi hỏi lại, hết lượt thử mới ném lỗi ra
+def ask_paced(question: str, pacer: Pacer, ask_fn=ask):
+    for attempt, extra in enumerate((0, *RETRY_WAITS)):
+        if extra:
+            pacer.retries += 1
+            pacer.pause(extra)
+        pacer.wait()
+        start = pacer.clock()
+        try:
+            answer = ask_fn(question, TOP_K)
+        except LLMError as e:
+            pacer.mark(start)
+            if e.kind not in RETRY_KINDS or attempt == len(RETRY_WAITS):
+                raise
+            continue
+        if not answer.llm_skipped:   # câu bị chặn trước Gemini (dưới ngưỡng) không tốn lượt
+            pacer.mark(start)
+        return answer
 
 
 # Đọc testset: mỗi dòng 1 câu hỏi kèm đáp án
@@ -123,6 +171,7 @@ def main() -> None:
     p.add_argument("--retrieval-only", action="store_true", help="chỉ đo tìm kiếm, không gọi Gemini")
     p.add_argument("--limit", type=int, help="chỉ chấm N câu đầu")
     p.add_argument("--ids", help="chỉ chấm các câu này, ví dụ q003,q041")
+    p.add_argument("--rpm", type=float, default=RPM, help=f"lượt gọi Gemini tối đa mỗi phút (mặc định {RPM})")
     args = p.parse_args()
 
     rows = load_testset()
@@ -131,20 +180,26 @@ def main() -> None:
         rows = [r for r in rows if r["id"] in wanted]
     rows = rows[:args.limit] if args.limit else rows
 
-    results = []
+    results, pacer, t0 = [], Pacer(args.rpm), time.monotonic()
     for i, row in enumerate(rows, start=1):
         print(f"[{i}/{len(rows)}] {row['id']} {row['question'][:70]}", file=sys.stderr)
         if args.retrieval_only:
             results.append(score_row(row, retrieve(row["question"], max(HIT_KS))))
             continue
         try:
-            a = ask(row["question"], TOP_K)
+            a = ask_paced(row["question"], pacer)
             results.append(score_row(row, a.hits, a))
-        except LLMError as e:   # 1 câu lỗi không làm dừng cả lượt chấm
-            results.append(score_row(row, [], error=f"{e.kind}: {e}"))
+        except LLMError as e:
+            if e.kind == "config":   # sai key / tên model: câu nào cũng sẽ lỗi -> dừng luôn
+                sys.exit(f"Dừng: {e}")
+            results.append(score_row(row, [], error=f"{e.kind}: {e}"))   # 1 câu lỗi không làm dừng cả lượt chấm
 
     mode = "chỉ tìm kiếm (từ chối = điểm cao nhất < MIN_SCORE)" if args.retrieval_only else "đầy đủ (gọi Gemini)"
-    print(f"\nChế độ: {mode}. {len(results)} câu, {sum(bool(r['error']) for r in results)} lỗi.\n")
+    print(f"\nChế độ: {mode}. {len(results)} câu, {sum(bool(r['error']) for r in results)} lỗi.")
+    if not args.retrieval_only:
+        print(f"Gemini: {pacer.calls} lượt gọi, {pacer.retries} lần hỏi lại, chờ {pacer.waited:.0f} s "
+              f"(tối đa {args.rpm:g} lượt/phút). Tổng thời gian: {time.monotonic() - t0:.0f} s.")
+    print()
     table = {"TẤT CẢ": metrics(results)}
     for tag in sorted({t for r in results for t in r["tags"]}):
         table[tag] = metrics([r for r in results if tag in r["tags"]])

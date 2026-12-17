@@ -1,10 +1,12 @@
-# Bước 5.2: test các hàm chấm điểm của eval/evaluate.py bằng dữ liệu giả (không gọi Gemini, không mở index).
+# Bước 5.2-5.3: test các hàm chấm điểm và giãn nhịp của eval/evaluate.py bằng dữ liệu giả
+# (không gọi Gemini, không mở index, không chờ thật: dùng đồng hồ giả).
 from types import SimpleNamespace
 
 import pytest
 
-from eval.evaluate import (amounts, citation_ok, failures, fine_ok, hit_rank, metrics, ratio, refusal_ok,
-                           score_row)
+from eval.evaluate import (RETRY_WAITS, Pacer, amounts, ask_paced, citation_ok, failures, fine_ok, hit_rank,
+                           metrics, ratio, refusal_ok, score_row)
+from src.rag.pipeline import LLMError
 
 HELMET = {"id": "q001", "question": "Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "in_scope": True,
           "expected_dieu": "Điều 7", "expected_khoan": "khoản 2 Điều 7", "expected_diem": "điểm h khoản 2 Điều 7",
@@ -99,3 +101,82 @@ def test_metrics_retrieval_only_has_no_answer_scores():
     m = metrics([score_row(HELMET, HITS), score_row(PHO, [hit("c0001", score=0.3)])])
     assert m["Hit@3"] == "1/1 (100.0%)" and m["Mức phạt"] == "–" and m["Từ chối"] == "2/2 (100.0%)"
     assert ratio(0, 0) == "–"
+
+
+# Bước 5.3: đồng hồ giả, sleep chỉ cộng thời gian và ghi lại số giây đã chờ
+class FakeClock:
+    def __init__(self):
+        self.t, self.sleeps = 0.0, []
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.sleeps.append(s)
+        self.t += s
+
+
+# ask giả: lần lượt trả về / ném các phần tử của outcomes, mỗi lần gọi tốn `cost` giây
+def fake_ask(clock, outcomes, cost=2.0):
+    calls = []
+
+    def ask_fn(question, k):
+        calls.append(question)
+        clock.t += cost
+        out = outcomes.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+    return ask_fn, calls
+
+
+ANSWERED = SimpleNamespace(llm_skipped=False)
+SKIPPED = SimpleNamespace(llm_skipped=True)     # dưới ngưỡng: không gọi Gemini
+
+
+def test_pacer_spaces_calls_from_start_of_previous_call():
+    clock = FakeClock()
+    pacer = Pacer(10, clock.now, clock.sleep)    # 10 lượt/phút -> cách nhau 6 giây
+    ask_fn, _ = fake_ask(clock, [ANSWERED, ANSWERED])
+    ask_paced("q1", pacer, ask_fn)               # lần đầu: không chờ
+    ask_paced("q2", pacer, ask_fn)               # Gemini đã tốn 2 s -> chỉ chờ thêm 4 s
+    assert clock.sleeps == [4.0] and pacer.calls == 2 and pacer.waited == 4.0
+
+
+def test_skipped_question_does_not_use_a_slot():
+    clock = FakeClock()
+    pacer = Pacer(10, clock.now, clock.sleep)
+    ask_fn, _ = fake_ask(clock, [ANSWERED, SKIPPED, ANSWERED], cost=0.0)
+    for q in ("q1", "pho", "q3"):
+        ask_paced(q, pacer, ask_fn)
+    assert pacer.calls == 2                       # câu phở không tính là 1 lượt gọi
+    assert clock.sleeps == [6.0]                  # phở chờ 6 s vì chưa biết trước; q3 tính từ q1 (t=0), đã đủ 6 s: không chờ
+    assert sum(clock.sleeps) == pacer.waited
+
+
+def test_retry_after_quota_then_success():
+    clock = FakeClock()
+    pacer = Pacer(0, clock.now, clock.sleep)      # rpm 0: không giãn nhịp, chỉ xem phần hỏi lại
+    ask_fn, calls = fake_ask(clock, [LLMError("quota", "429"), ANSWERED])
+    assert ask_paced("q1", pacer, ask_fn) is ANSWERED
+    assert calls == ["q1", "q1"] and clock.sleeps == [RETRY_WAITS[0]] and pacer.retries == 1 and pacer.calls == 2
+
+
+def test_gives_up_after_all_retries():
+    clock = FakeClock()
+    pacer = Pacer(0, clock.now, clock.sleep)
+    ask_fn, calls = fake_ask(clock, [LLMError("overloaded", "503")] * 3)
+    with pytest.raises(LLMError, match="503"):
+        ask_paced("q1", pacer, ask_fn)
+    assert len(calls) == 1 + len(RETRY_WAITS) and clock.sleeps == list(RETRY_WAITS)
+
+
+@pytest.mark.parametrize("kind", ["bad_output", "config"])
+def test_no_retry_for_permanent_errors(kind):
+    clock = FakeClock()
+    pacer = Pacer(0, clock.now, clock.sleep)
+    ask_fn, calls = fake_ask(clock, [LLMError(kind, "x"), ANSWERED])
+    with pytest.raises(LLMError):
+        ask_paced("q1", pacer, ask_fn)
+    assert calls == ["q1"] and clock.sleeps == []  # hỏi lại vô ích: sai key / JSON hỏng không tự hết
