@@ -1,16 +1,24 @@
 # Bước 5.2: chấm chatbot trên eval/testset.jsonl bằng 4 thước đo: Hit@k, mức phạt, trích dẫn, từ chối.
 # Bước 5.3: giãn nhịp gọi Gemini theo giới hạn lượt/phút của gói miễn phí + chờ lâu rồi hỏi lại khi vẫn hết lượt.
+# Bước 5.4: --save TÊN ghi cấu hình + điểm số + từng câu vào eval/results/<ngày>_<TÊN>.json làm mốc so sánh.
 
 import argparse
+import hashlib
 import json
 import re
+import statistics
+import subprocess
 import sys
 import time
+from datetime import date
 
-from src.config import ROOT_DIR
+from src.config import EMBEDDING_MODEL, GEMINI_MODEL, ROOT_DIR
+from src.indexing.build_index import COLLECTION_NAME
+from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE
 from src.rag.pipeline import MIN_SCORE, TOP_K, LLMError, ask, positions, retrieve
 
 TESTSET_FILE = ROOT_DIR / "eval" / "testset.jsonl"
+RESULTS_DIR = ROOT_DIR / "eval" / "results"
 HIT_KS = (1, 3, 5)
 AMOUNT_RE = re.compile(r"\d{1,3}(?:\.\d{3})+")   # 400.000, 18.000.000 (số tiền viết kiểu Việt Nam)
 RPM = 10                                      # lượt gọi Gemini tối đa mỗi phút (đổi bằng --rpm)
@@ -104,12 +112,12 @@ def refusal_ok(row: dict, refused: bool) -> bool:
     return refused != row["in_scope"]
 
 
-# Chấm 1 câu. answer=None: chế độ chỉ tìm kiếm (từ chối = điểm cao nhất dưới ngưỡng MIN_SCORE)
-def score_row(row: dict, hits: list, answer=None, error: str = "") -> dict:
+# Chấm 1 câu. answer=None: chế độ chỉ tìm kiếm (từ chối = điểm cao nhất dưới ngưỡng MIN_SCORE); ms: thời gian xử lý
+def score_row(row: dict, hits: list, answer=None, error: str = "", ms: int | None = None) -> dict:
     res = {"id": row["id"], "question": row["question"], "tags": row["tags"], "in_scope": row["in_scope"],
            "rank": hit_rank(row, hits) if row["in_scope"] else None,
            "top": [f"{h.chunk_id} {h.tu} → {h.den} ({h.score:.2f})" for h in hits[:3]],
-           "error": error, "answer": "", "citations": [], "fine_ok": None, "citation_ok": None}
+           "error": error, "answer": "", "citations": [], "fine_ok": None, "citation_ok": None, "ms": ms}
     if error:
         res["refused"] = None
         return res
@@ -129,17 +137,80 @@ def ratio(good: int, total: int) -> str:
     return f"{good}/{total} ({good / total:.1%})" if total else "–"
 
 
-# Gom kết quả thành các thước đo cho 1 nhóm câu (cả bộ hoặc 1 nhãn)
-def metrics(results: list[dict]) -> dict:
+# Đếm (đúng, tổng) của từng thước đo cho 1 nhóm câu (cả bộ hoặc 1 nhãn); câu lỗi không tính vào mẫu số
+def counts(results: list[dict]) -> dict[str, tuple[int, int]]:
     done = [r for r in results if not r["error"]]
     inside = [r for r in done if r["in_scope"]]
     graded = [r for r in inside if r["fine_ok"] is not None]   # có gọi Gemini
-    out = {f"Hit@{k}": ratio(sum(r["rank"] is not None and r["rank"] <= k for r in inside), len(inside))
-           for k in HIT_KS}
-    out["Mức phạt"] = ratio(sum(r["fine_ok"] for r in graded), len(graded))
-    out["Trích dẫn"] = ratio(sum(r["citation_ok"] for r in graded), len(graded))
-    out["Từ chối"] = ratio(sum(r["refusal_ok"] for r in done), len(done))
+    out = {f"Hit@{k}": (sum(r["rank"] is not None and r["rank"] <= k for r in inside), len(inside)) for k in HIT_KS}
+    out["Mức phạt"] = (sum(r["fine_ok"] for r in graded), len(graded))
+    out["Trích dẫn"] = (sum(r["citation_ok"] for r in graded), len(graded))
+    out["Từ chối"] = (sum(r["refusal_ok"] for r in done), len(done))
     return out
+
+
+# Trung vị thời gian xử lý (ms) của các câu không lỗi; None nếu không có số đo
+def p50_ms(results: list[dict]) -> int | None:
+    ms = [r["ms"] for r in results if not r["error"] and r["ms"] is not None]
+    return round(statistics.median(ms)) if ms else None
+
+
+# Dạng chữ để in bảng: "57/69 (82.6%)" cho từng thước đo + "p50" = trung vị thời gian
+def metrics(results: list[dict]) -> dict:
+    out = {name: ratio(*c) for name, c in counts(results).items()}
+    p50 = p50_ms(results)
+    out["p50"] = "–" if p50 is None else f"{p50 / 1000:.1f} s"
+    return out
+
+
+# Toàn bộ + từng nhãn
+def groups(results: list[dict]) -> dict[str, list[dict]]:
+    out = {"TẤT CẢ": results}
+    for tag in sorted({t for r in results for t in r["tags"]}):
+        out[tag] = [r for r in results if tag in r["tags"]]
+    return out
+
+
+# Mã commit git hiện tại, thêm "+dirty" nếu còn file sửa chưa commit; không có git thì ""
+def git_version() -> str:
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              cwd=ROOT_DIR, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True,
+                               cwd=ROOT_DIR, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    return head + ("+dirty" if dirty else "")
+
+
+# Cấu hình lúc chạy: để biết con số đo trên phiên bản nào (model, chunk, ngưỡng, bộ câu hỏi, commit)
+def run_config(retrieval_only: bool, n: int, rpm: float, pacer, elapsed_s: float) -> dict:
+    return {"date": date.today().isoformat(), "mode": "retrieval_only" if retrieval_only else "full",
+            "gemini_model": None if retrieval_only else GEMINI_MODEL, "embedding_model": EMBEDDING_MODEL,
+            "collection": COLLECTION_NAME, "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP,
+            "top_k": TOP_K, "min_score": MIN_SCORE, "questions": n,
+            "testset_sha256": hashlib.sha256(TESTSET_FILE.read_bytes()).hexdigest()[:12],
+            "git": git_version(), "rpm": None if retrieval_only else rpm,
+            "gemini_calls": pacer.calls, "retries": pacer.retries, "elapsed_s": round(elapsed_s)}
+
+
+# Ảnh chụp kết quả để lưu: cấu hình + điểm số dạng số (đúng, tổng, tỉ lệ) theo nhóm + kết quả từng câu
+def snapshot(config: dict, results: list[dict]) -> dict:
+    scores = {}
+    for name, rs in groups(results).items():
+        scores[name] = {m: {"good": g, "total": t, "rate": round(g / t, 4) if t else None}
+                        for m, (g, t) in counts(rs).items()}
+        scores[name]["p50_ms"] = p50_ms(rs)
+    return {"config": config, "scores": scores, "questions": results}
+
+
+# Ghi ảnh chụp vào eval/results/<ngày>_<tên>.json, trả về đường dẫn
+def save_snapshot(snap: dict, name: str, folder=RESULTS_DIR):
+    if not re.fullmatch(r"[\w-]+", name):
+        raise ValueError(f"Tên '{name}' chỉ được gồm chữ, số, '_' và '-'")
+    path = folder / f"{snap['config']['date']}_{name}.json"
+    path.write_text(json.dumps(snap, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return path
 
 
 # Lý do sai của 1 câu, để in danh sách câu sai
@@ -172,6 +243,7 @@ def main() -> None:
     p.add_argument("--limit", type=int, help="chỉ chấm N câu đầu")
     p.add_argument("--ids", help="chỉ chấm các câu này, ví dụ q003,q041")
     p.add_argument("--rpm", type=float, default=RPM, help=f"lượt gọi Gemini tối đa mỗi phút (mặc định {RPM})")
+    p.add_argument("--save", metavar="TÊN", help="lưu kết quả vào eval/results/<ngày>_<TÊN>.json")
     args = p.parse_args()
 
     rows = load_testset()
@@ -180,30 +252,31 @@ def main() -> None:
         rows = [r for r in rows if r["id"] in wanted]
     rows = rows[:args.limit] if args.limit else rows
 
+    retrieve("khởi động", 1)   # nạp bge-m3 + Chroma trước, để câu đầu không bị tính thêm ~10 s thời gian nạp model
     results, pacer, t0 = [], Pacer(args.rpm), time.monotonic()
     for i, row in enumerate(rows, start=1):
         print(f"[{i}/{len(rows)}] {row['id']} {row['question'][:70]}", file=sys.stderr)
         if args.retrieval_only:
-            results.append(score_row(row, retrieve(row["question"], max(HIT_KS))))
+            start = time.perf_counter()
+            hits = retrieve(row["question"], max(HIT_KS))
+            results.append(score_row(row, hits, ms=round((time.perf_counter() - start) * 1000)))
             continue
         try:
             a = ask_paced(row["question"], pacer)
-            results.append(score_row(row, a.hits, a))
+            results.append(score_row(row, a.hits, a, ms=a.timings["retrieve_ms"] + a.timings["llm_ms"]))
         except LLMError as e:
             if e.kind == "config":   # sai key / tên model: câu nào cũng sẽ lỗi -> dừng luôn
                 sys.exit(f"Dừng: {e}")
             results.append(score_row(row, [], error=f"{e.kind}: {e}"))   # 1 câu lỗi không làm dừng cả lượt chấm
 
+    elapsed = time.monotonic() - t0
     mode = "chỉ tìm kiếm (từ chối = điểm cao nhất < MIN_SCORE)" if args.retrieval_only else "đầy đủ (gọi Gemini)"
     print(f"\nChế độ: {mode}. {len(results)} câu, {sum(bool(r['error']) for r in results)} lỗi.")
     if not args.retrieval_only:
         print(f"Gemini: {pacer.calls} lượt gọi, {pacer.retries} lần hỏi lại, chờ {pacer.waited:.0f} s "
-              f"(tối đa {args.rpm:g} lượt/phút). Tổng thời gian: {time.monotonic() - t0:.0f} s.")
+              f"(tối đa {args.rpm:g} lượt/phút). Tổng thời gian: {elapsed:.0f} s.")
     print()
-    table = {"TẤT CẢ": metrics(results)}
-    for tag in sorted({t for r in results for t in r["tags"]}):
-        table[tag] = metrics([r for r in results if tag in r["tags"]])
-    print_table(table)
+    print_table({name: metrics(rs) for name, rs in groups(results).items()})
 
     wrong = [(r, failures(r)) for r in results]
     wrong = [(r, w) for r, w in wrong if w]
@@ -212,6 +285,10 @@ def main() -> None:
         print(f"- {r['id']} {r['question']}  {r['tags']}")
         for w in why:
             print(f"    {w}")
+
+    if args.save:
+        snap = snapshot(run_config(args.retrieval_only, len(results), args.rpm, pacer, elapsed), results)
+        print(f"\nĐã lưu: {save_snapshot(snap, args.save).relative_to(ROOT_DIR)}")
 
 
 if __name__ == "__main__":

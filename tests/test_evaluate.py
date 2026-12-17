@@ -1,11 +1,13 @@
-# Bước 5.2-5.3: test các hàm chấm điểm và giãn nhịp của eval/evaluate.py bằng dữ liệu giả
+# Bước 5.2-5.4: test các hàm chấm điểm, giãn nhịp và lưu kết quả của eval/evaluate.py bằng dữ liệu giả
 # (không gọi Gemini, không mở index, không chờ thật: dùng đồng hồ giả).
+import json
 from types import SimpleNamespace
 
 import pytest
 
-from eval.evaluate import (RETRY_WAITS, Pacer, amounts, ask_paced, citation_ok, failures, fine_ok, hit_rank,
-                           metrics, ratio, refusal_ok, score_row)
+from eval.evaluate import (RETRY_WAITS, Pacer, amounts, ask_paced, citation_ok, counts, failures, fine_ok, groups,
+                           hit_rank, metrics, p50_ms, ratio, refusal_ok, run_config, save_snapshot, score_row,
+                           snapshot)
 from src.rag.pipeline import LLMError
 
 HELMET = {"id": "q001", "question": "Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "in_scope": True,
@@ -180,3 +182,49 @@ def test_no_retry_for_permanent_errors(kind):
     with pytest.raises(LLMError):
         ask_paced("q1", pacer, ask_fn)
     assert calls == ["q1"] and clock.sleeps == []  # hỏi lại vô ích: sai key / JSON hỏng không tự hết
+
+
+# Bước 5.4: 3 câu đã chấm (đúng, từ chối nhầm, phở) + 1 câu lỗi, có thời gian xử lý
+def scored():
+    return [score_row(HELMET, HITS, reply(ANSWER, ["điểm h khoản 2 Điều 7"]), ms=2000),
+            score_row({**HELMET, "id": "q002", "tags": ["van_noi"]}, HITS, reply(NO_INFO), ms=3000),
+            score_row(PHO, HITS, reply(NO_INFO), ms=100),
+            score_row(HELMET, [], error="quota: x")]
+
+
+def test_counts_are_numbers_and_p50_skips_errors():
+    c = counts(scored())
+    assert c["Hit@3"] == (2, 2) and c["Mức phạt"] == (1, 2) and c["Từ chối"] == (2, 3)
+    assert p50_ms(scored()) == 2000                       # trung vị của 2000, 3000, 100 (câu lỗi bỏ qua)
+    assert metrics(scored())["p50"] == "2.0 s" and p50_ms([score_row(PHO, HITS)]) is None
+
+
+def test_groups_all_and_each_tag():
+    g = groups(scored())
+    assert list(g) == ["TẤT CẢ", "chuan", "ngoai_pham_vi", "van_noi"] and len(g["chuan"]) == 2
+
+
+def test_snapshot_has_config_scores_and_questions():
+    snap = snapshot({"date": "2026-12-17"}, scored())
+    assert snap["scores"]["TẤT CẢ"]["Mức phạt"] == {"good": 1, "total": 2, "rate": 0.5}
+    assert snap["scores"]["ngoai_pham_vi"]["Mức phạt"] == {"good": 0, "total": 0, "rate": None}
+    assert snap["scores"]["TẤT CẢ"]["p50_ms"] == 2000
+    assert [q["id"] for q in snap["questions"]] == ["q001", "q002", "q070", "q001"]
+
+
+def test_save_snapshot_writes_dated_json(tmp_path):
+    snap = snapshot({"date": "2026-12-17"}, scored())
+    path = save_snapshot(snap, "baseline_full", tmp_path)
+    assert path.name == "2026-12-17_baseline_full.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == snap   # đọc lại ra đúng như lúc lưu
+    with pytest.raises(ValueError):
+        save_snapshot(snap, "../ngoai", tmp_path)                   # tên không được chứa đường dẫn
+
+
+def test_run_config_records_versions():
+    pacer = Pacer(10)
+    cfg = run_config(True, 79, 10, pacer, 12.4)
+    assert cfg["mode"] == "retrieval_only" and cfg["gemini_model"] is None and cfg["rpm"] is None
+    assert cfg["questions"] == 79 and cfg["elapsed_s"] == 12 and len(cfg["testset_sha256"]) == 12
+    full = run_config(False, 79, 10, pacer, 469)
+    assert full["mode"] == "full" and full["gemini_model"] and full["rpm"] == 10
