@@ -327,27 +327,69 @@ def check_citations(answer: str, citations: list[str], hits: list[Hit], prompt: 
     return blocked, unverified
 
 
-# Tạo client Gemini 1 lần
+# Bước 3.4: mỗi lần gọi Gemini tối đa 30 giây; quá tải / hết hạn mức tạm thời thì SDK tự thử lại (2s, 4s, 8s)
+LLM_TIMEOUT_MS = 30_000
+LLM_ATTEMPTS = 4                                   # gồm cả lần gọi đầu
+RETRY_CODES = [408, 429, 500, 502, 503, 504]
+
+
+# Lỗi khi gọi Gemini, đã phân loại để API trả mã HTTP rõ ràng (bước 3.4)
+# kind: "quota" (429), "overloaded" (5xx), "timeout", "config" (key sai / thiếu), "bad_output" (JSON sai khuôn)
+class LLMError(Exception):
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+# Tạo client Gemini 1 lần, bật thử lại có sẵn của SDK (mặc định SDK KHÔNG thử lại)
 @lru_cache(maxsize=1)
 def get_client():
     from google import genai
+    from google.genai import types
     if not GEMINI_API_KEY or GEMINI_API_KEY.startswith("dien_key"):
-        raise RuntimeError("Chưa có GEMINI_API_KEY trong file .env")
-    return genai.Client(api_key=GEMINI_API_KEY)
+        raise LLMError("config", "Chưa có GEMINI_API_KEY trong file .env")
+    retry = types.HttpRetryOptions(attempts=LLM_ATTEMPTS, initial_delay=2, exp_base=2, max_delay=16, jitter=1,
+                                   http_status_codes=RETRY_CODES)
+    return genai.Client(api_key=GEMINI_API_KEY,
+                        http_options=types.HttpOptions(timeout=LLM_TIMEOUT_MS, retry_options=retry))
+
+
+# Đổi lỗi của SDK / mạng thành LLMError (không lộ traceback, không lộ key)
+def to_llm_error(e: Exception) -> LLMError:
+    import httpx
+    from google.genai import errors
+    from pydantic import ValidationError
+    if isinstance(e, errors.APIError):
+        if e.code == 429:
+            return LLMError("quota", f"Gemini báo hết hạn mức tạm thời (429) sau {LLM_ATTEMPTS} lần thử")
+        if e.code in (408, 504):
+            return LLMError("timeout", f"Gemini không trả lời kịp ({e.code})")
+        if e.code >= 500:
+            return LLMError("overloaded", f"Gemini đang quá tải ({e.code} {e.status}) sau {LLM_ATTEMPTS} lần thử")
+        return LLMError("config", f"Gemini từ chối yêu cầu ({e.code} {e.status}): kiểm tra key / tên model")
+    if isinstance(e, httpx.TimeoutException):
+        return LLMError("timeout", f"Gemini không trả lời trong {LLM_TIMEOUT_MS // 1000} giây")
+    if isinstance(e, (ValidationError, ValueError)):
+        return LLMError("bad_output", "Gemini trả về JSON không đúng khuôn")
+    return LLMError("overloaded", f"Lỗi kết nối Gemini: {type(e).__name__}")
 
 
 # Gửi prompt cho Gemini, bắt trả JSON đúng khuôn LLMOutput (bước 2.3)
 def generate(prompt: str) -> LLMOutput:
     from google.genai import types
-    resp = get_client().models.generate_content(
-        model=GEMINI_MODEL, contents=prompt,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.0,
-                                           response_mime_type="application/json",
-                                           response_schema=LLMOutput),
-    )
-    if isinstance(resp.parsed, LLMOutput):
-        return resp.parsed
-    return LLMOutput.model_validate_json(resp.text or "")   # SDK không tự parse được -> tự đọc JSON
+    client = get_client()   # thiếu key -> LLMError("config") ngay
+    try:
+        resp = client.models.generate_content(
+            model=GEMINI_MODEL, contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.0,
+                                               response_mime_type="application/json",
+                                               response_schema=LLMOutput),
+        )
+        if isinstance(resp.parsed, LLMOutput):
+            return resp.parsed
+        return LLMOutput.model_validate_json(resp.text or "")   # SDK không tự parse được -> tự đọc JSON
+    except Exception as e:   # bước 3.4: mọi lỗi Gemini -> LLMError đã phân loại
+        raise to_llm_error(e) from e
 
 
 # Chạy trọn pipeline cho 1 câu hỏi: tìm -> ghép prompt -> Gemini, đo thời gian

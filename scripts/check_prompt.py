@@ -6,7 +6,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 
-from src.rag.pipeline import ask
+from src.rag.pipeline import LLMError, ask
 
 # Trích dẫn đủ "điểm/khoản ... Điều ... Nghị định ..."
 CITE_RE = re.compile(r"(?:điểm [a-zđ] )?khoản \d+[a-zđ]? Điều \d+ (?:của )?Nghị định")
@@ -58,13 +58,13 @@ CASES = [
 ]
 
 
-# Gọi ask, tự thử lại khi Gemini quá tải (503) hoặc hết hạn mức tạm thời (429)
-def ask_retry(q: str, tries: int = 5):
+# Gọi ask; SDK đã thử lại nhanh (3.4), bộ test chờ thêm 20 giây / lần khi Gemini vẫn quá tải (gói miễn phí)
+def ask_retry(q: str, tries: int = 3):
     for t in range(tries):
         try:
             return ask(q)
-        except Exception as e:
-            if t == tries - 1 or not any(c in str(e) for c in ("503", "429", "UNAVAILABLE")):
+        except LLMError as e:
+            if t == tries - 1 or e.kind not in ("overloaded", "quota", "timeout"):
                 raise
             time.sleep(20)
 

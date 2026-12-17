@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.api import main
-from src.rag.pipeline import NO_INFO, Answer, Hit
+from src.rag.pipeline import NO_INFO, Answer, Hit, LLMError
 
 from tests.conftest import SOURCE
 
@@ -120,3 +120,22 @@ def test_lifespan_fails_fast_without_index(monkeypatch, loaders):
     with pytest.raises(RuntimeError, match="Chưa có index"):
         with TestClient(main.app):
             pass
+
+
+# ---------- bước 3.4: lỗi Gemini -> mã HTTP rõ ràng ----------
+
+@pytest.mark.parametrize("kind, code", [("quota", 429), ("overloaded", 503), ("timeout", 504),
+                                        ("bad_output", 502), ("config", 500)])
+def test_ask_llm_error_status(monkeypatch, client, kind, code):
+    def failing_ask(question, k):
+        raise LLMError(kind, f"Gemini lỗi {kind}")
+    monkeypatch.setattr(main, "ask", failing_ask)
+    r = client.post("/ask", json={"question": "Xe máy vượt đèn đỏ phạt bao nhiêu?"})
+    assert r.status_code == code
+    assert r.json() == {"kind": kind, "message": f"Gemini lỗi {kind}"}   # đúng khuôn ErrorDetail, không traceback
+    assert r.headers["content-type"] == "application/json; charset=utf-8"
+
+
+def test_docs_list_error_codes(client):
+    responses = client.get("/openapi.json").json()["paths"]["/ask"]["post"]["responses"]
+    assert {"200", "422", "429", "500", "502", "503", "504"} <= responses.keys()

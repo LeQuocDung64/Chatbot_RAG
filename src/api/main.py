@@ -1,15 +1,15 @@
-# Bước 3.2-3.3: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
+# Bước 3.2-3.4: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
 import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from src.api.schemas import AskRequest, AskResponse, Health, Latency, Retrieved, Source
+from src.api.schemas import AskRequest, AskResponse, ErrorDetail, Health, Latency, Retrieved, Source
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL
 from src.indexing.build_index import COLLECTION_NAME, stale_reasons
 from src.indexing.embedder import embed_query, get_model
-from src.rag.pipeline import ask, collection, law_text, law_text_old, transition
+from src.rag.pipeline import LLMError, ask, collection, law_text, law_text_old, transition
 
 
 # JSON trả về ghi rõ charset=utf-8: client cũ (PowerShell 5.1) không tự đoán sai bảng mã tiếng Việt
@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Chatbot luật xử phạt giao thông đường bộ",
               description="RAG trên Nghị định 168/2024/NĐ-CP (hợp nhất NĐ 238/2026): trả lời kèm trích dẫn "
                           "điểm/khoản/Điều và nguyên văn luật; không có trong văn bản thì từ chối.",
-              version="0.3.0", default_response_class=UTF8JSONResponse,
+              version="0.4.0", default_response_class=UTF8JSONResponse,
               lifespan=lifespan)
 
 
@@ -45,11 +45,20 @@ def health() -> Health:
                   collection=COLLECTION_NAME, chunks=col.count(), index_stale=stale_reasons(col.metadata or {}))
 
 
+# Bước 3.4: loại lỗi Gemini -> mã HTTP. Client biết nên thử lại (429/503/504) hay phải sửa cấu hình (500)
+STATUS_BY_KIND = {"quota": 429, "overloaded": 503, "timeout": 504, "bad_output": 502, "config": 500}
+ERRORS = {code: {"model": ErrorDetail, "description": f"Gemini lỗi: {kind}"} for kind, code in STATUS_BY_KIND.items()}
+
+
 # Hỏi 1 câu. Hàm thường (def, không async): FastAPI chạy trong thread riêng nên embed / gọi Gemini không chặn server
-@app.post("/ask", response_model=AskResponse)
-def ask_endpoint(req: AskRequest) -> AskResponse:
+@app.post("/ask", response_model=AskResponse, responses=ERRORS)
+def ask_endpoint(req: AskRequest):
     t0 = time.perf_counter()
-    a = ask(req.question, req.top_k)
+    try:
+        a = ask(req.question, req.top_k)
+    except LLMError as e:   # SDK đã thử lại 4 lần mà vẫn lỗi -> trả mã rõ ràng thay vì 500 + traceback
+        return UTF8JSONResponse(status_code=STATUS_BY_KIND.get(e.kind, 500),
+                                content=ErrorDetail(kind=e.kind, message=str(e)).model_dump())
     total = round((time.perf_counter() - t0) * 1000)
     return AskResponse(
         question=a.question, answer=a.answer, refused=a.refused, citations=a.citations,

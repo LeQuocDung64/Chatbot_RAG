@@ -137,3 +137,45 @@ def test_source_texts_amended_point(fake_tables):
 
 def test_source_texts_skips_other_decree(fake_tables):
     assert source_texts(["khoản 3 Điều 7 Nghị định số 100/2019/NĐ-CP"], [make_hit()]) == ([], [])
+
+
+# ---------- lỗi Gemini (3.4) ----------
+
+# Tạo lỗi API giả giống SDK google-genai trả về
+def api_error(code: int, status: str):
+    from google.genai import errors
+    return errors.APIError(code, {"error": {"code": code, "status": status, "message": "x"}})
+
+
+@pytest.mark.parametrize("code, status, kind", [(429, "RESOURCE_EXHAUSTED", "quota"), (503, "UNAVAILABLE", "overloaded"),
+                                                (500, "INTERNAL", "overloaded"), (504, "DEADLINE_EXCEEDED", "timeout"),
+                                                (400, "INVALID_ARGUMENT", "config"), (403, "PERMISSION_DENIED", "config")])
+def test_to_llm_error_api_codes(code, status, kind):
+    assert pipeline.to_llm_error(api_error(code, status)).kind == kind
+
+
+def test_to_llm_error_timeout_and_bad_json():
+    import httpx
+    assert pipeline.to_llm_error(httpx.ReadTimeout("slow")).kind == "timeout"
+    with pytest.raises(Exception) as bad:
+        pipeline.LLMOutput.model_validate_json("không phải JSON")
+    assert pipeline.to_llm_error(bad.value).kind == "bad_output"
+
+
+def test_generate_wraps_sdk_error(monkeypatch):
+    def boom(**kwargs):
+        raise api_error(503, "UNAVAILABLE")
+    fake = type("C", (), {"models": type("M", (), {"generate_content": staticmethod(boom)})()})()
+    monkeypatch.setattr(pipeline, "get_client", lambda: fake)
+    with pytest.raises(pipeline.LLMError) as e:
+        pipeline.generate("prompt")
+    assert e.value.kind == "overloaded" and "503" in str(e.value)
+
+
+def test_get_client_without_key(monkeypatch):
+    pipeline.get_client.cache_clear()          # get_client có lru_cache: xóa để chạy lại thật
+    monkeypatch.setattr(pipeline, "GEMINI_API_KEY", "")
+    with pytest.raises(pipeline.LLMError) as e:
+        pipeline.get_client()
+    assert e.value.kind == "config"
+    pipeline.get_client.cache_clear()

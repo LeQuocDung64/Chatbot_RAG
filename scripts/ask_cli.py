@@ -5,7 +5,7 @@ import sys
 import time
 
 from src.indexing.embedder import get_model
-from src.rag.pipeline import LOAI_TEXT, MIN_SCORE, TOP_K, Answer, ask, collection
+from src.rag.pipeline import LOAI_TEXT, MIN_SCORE, TOP_K, Answer, LLMError, ask, collection
 
 
 # In câu trả lời, danh sách nguồn kèm điểm và thời gian ra terminal
@@ -60,9 +60,8 @@ def answer_one(q: str, k: int, show_context: bool, as_json: bool = False) -> Non
             print(json.dumps(a.to_dict(), ensure_ascii=False, indent=2))
         else:
             show(a, show_context)
-    except Exception as e:
-        # Lỗi hay gặp: 429 (hết quota miễn phí, đợi 1 phút), 503 (Gemini quá tải), mất mạng. Ko in key.
-        print(f"\n! Lỗi khi trả lời: {type(e).__name__}: {e}")
+    except LLMError as e:   # bước 3.4: SDK đã tự thử lại; lỗi đã phân loại, không in traceback, không in key
+        print(f"\n! Gemini lỗi ({e.kind}): {e}. Thử lại sau ít phút.")
 
 
 # Đọc tham số dòng lệnh, nạp model + index, hỏi 1 câu hoặc hỏi liên tục

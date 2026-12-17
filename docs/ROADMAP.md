@@ -145,7 +145,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 - [x] 3.1 `schemas.py`: `AskRequest {question, top_k?}`, `AskResponse {answer, citations, sources, latency_ms}`: `src/api/schemas.py` (Pydantic): `AskRequest` (câu hỏi 3–500 ký tự, gộp khoảng trắng; `top_k` 1–10, mặc định 5), `AskResponse` (+ `refused`, `retrieved`, `llm_skipped`, `not_found`, `unverified`, `blocked`), `Source`, `Retrieved`, `Latency`, `Health`, `ErrorDetail`; 11 test trong `tests/test_api_schemas.py`
 - [x] 3.2 `main.py`: `POST /ask`, `GET /health`: `src/api/main.py`, endpoint đồng bộ (FastAPI chạy trong thread), `python -X utf8 -m src.api.main` (cổng 8000). Chạy thật: mũ bảo hiểm → 200, đúng điểm h khoản 2 Điều 7; phở → từ chối không gọi Gemini (125 ms); request đầu chậm 17 s vì nạp bge-m3 lúc đó (→ 3.3); JSON khai báo `charset=utf-8` (PowerShell 5.1 đọc đúng tiếng Việt). 8 test TestClient
 - [x] 3.3 Nạp embedding model + ChromaDB **một lần khi khởi động** (lifespan), không nạp lại mỗi request: `lifespan` trong `main.py` nạp bge-m3, mở Chroma, đọc 3 bảng JSON, chạy thử 1 lần embed; chưa build index → server không khởi động. Đo thật: khởi động ~20 s, request đầu tìm kiếm 134 ms (3.2: 17.427 ms). 2 test lifespan
-- [ ] 3.4 Xử lý lỗi: Gemini timeout / hết quota thì trả mã lỗi rõ ràng
+- [x] 3.4 Xử lý lỗi: Gemini timeout / hết quota thì trả mã lỗi rõ ràng: SDK tự thử lại 4 lần (2→4→8 s) với 408/429/5xx, mỗi lần tối đa 30 s; `LLMError(kind)` → `/ask` trả 429 quota, 503 quá tải, 504 timeout, 502 JSON sai khuôn, 500 key / model sai, body `{kind, message}`, không traceback. 15 test mới (82 pass)
 - [ ] 3.5 Test qua Swagger UI `/docs`
 
 ---
