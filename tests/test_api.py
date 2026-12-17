@@ -81,3 +81,42 @@ def test_docs_available(client):
 
 def test_json_declares_utf8(client):
     assert client.get("/health").headers["content-type"] == "application/json; charset=utf-8"
+
+
+# ---------- bước 3.3: nạp 1 lần lúc khởi động (lifespan) ----------
+
+# Thay các hàm nạp nặng bằng bản giả đếm số lần gọi
+@pytest.fixture
+def loaders(monkeypatch, client):
+    count = {"model": 0, "collection": 0, "tables": 0, "embed": 0}
+
+    def bump(name, value=None):
+        def f(*args, **kwargs):
+            count[name] += 1
+            return value
+        return f
+
+    fake_col = SimpleNamespace(count=lambda: 325, metadata={})
+    monkeypatch.setattr(main, "get_model", bump("model"))
+    monkeypatch.setattr(main, "collection", bump("collection", fake_col))
+    for name in ("law_text", "law_text_old", "transition"):
+        monkeypatch.setattr(main, name, bump("tables", {}))
+    monkeypatch.setattr(main, "embed_query", bump("embed"))
+    return count
+
+
+def test_lifespan_loads_once_at_startup(client, loaders):
+    with TestClient(main.app) as c:            # "with" -> chạy lifespan như khi khởi động server thật
+        assert loaders == {"model": 1, "collection": 1, "tables": 3, "embed": 1}   # nạp xong TRƯỚC request đầu
+        for _ in range(3):
+            assert c.post("/ask", json={"question": "Xe máy vượt đèn đỏ phạt bao nhiêu?"}).status_code == 200
+    assert loaders["model"] == 1 and loaders["embed"] == 1   # 3 request: không nạp lại model
+
+
+def test_lifespan_fails_fast_without_index(monkeypatch, loaders):
+    def no_index():
+        raise RuntimeError("Chưa có index 'nd168_char1000'. Chạy: python -m src.indexing.build_index")
+    monkeypatch.setattr(main, "collection", no_index)
+    with pytest.raises(RuntimeError, match="Chưa có index"):
+        with TestClient(main.app):
+            pass

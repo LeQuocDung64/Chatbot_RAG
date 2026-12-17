@@ -1,5 +1,6 @@
-# Bước 3.2: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
+# Bước 3.2-3.3: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -7,7 +8,8 @@ from fastapi.responses import JSONResponse
 from src.api.schemas import AskRequest, AskResponse, Health, Latency, Retrieved, Source
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL
 from src.indexing.build_index import COLLECTION_NAME, stale_reasons
-from src.rag.pipeline import ask, collection
+from src.indexing.embedder import embed_query, get_model
+from src.rag.pipeline import ask, collection, law_text, law_text_old, transition
 
 
 # JSON trả về ghi rõ charset=utf-8: client cũ (PowerShell 5.1) không tự đoán sai bảng mã tiếng Việt
@@ -15,10 +17,24 @@ class UTF8JSONResponse(JSONResponse):
     media_type = "application/json; charset=utf-8"
 
 
+# Bước 3.3: nạp model + index + bảng nguyên văn MỘT lần khi server khởi động, không nạp lại ở mỗi request.
+# Chưa build index -> lỗi ngay lúc khởi động (server không chạy), không đợi tới câu hỏi đầu tiên mới biết.
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    t0 = time.perf_counter()
+    get_model()                                # bge-m3 (~2,3 GB) vào RAM
+    col = collection()                         # mở Chroma + cảnh báo nếu index cũ
+    law_text(), law_text_old(), transition()   # 3 bảng JSON trong vectorstore/
+    embed_query("khởi động")                   # chạy thử 1 lần: lần encode đầu của PyTorch luôn chậm hơn
+    print(f"Đã nạp model + index ({col.count()} chunk) trong {time.perf_counter() - t0:.1f}s", flush=True)
+    yield                                      # server nhận request từ đây; sau yield = lúc tắt server
+
+
 app = FastAPI(title="Chatbot luật xử phạt giao thông đường bộ",
               description="RAG trên Nghị định 168/2024/NĐ-CP (hợp nhất NĐ 238/2026): trả lời kèm trích dẫn "
                           "điểm/khoản/Điều và nguyên văn luật; không có trong văn bản thì từ chối.",
-              version="0.3.0", default_response_class=UTF8JSONResponse)
+              version="0.3.0", default_response_class=UTF8JSONResponse,
+              lifespan=lifespan)
 
 
 # Kiểm tra server sống, index mở được, có bao nhiêu chunk, có cũ không
