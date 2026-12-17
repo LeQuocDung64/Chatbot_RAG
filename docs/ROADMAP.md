@@ -164,7 +164,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
   - ~10–15% câu ngoài phạm vi
   - Nhiều cách diễn đạt: văn nói, viết tắt, hỏi gián tiếp
   - **Có câu hỏi về các điểm NĐ 238 sửa đổi** (để kiểm tra chatbot không trả lời theo bản cũ)
-- [ ] 5.2 `eval/evaluate.py` đo:
+- [x] 5.2 `eval/evaluate.py` đo:
   - **Hit@k**: điều/khoản đúng có nằm trong top-k không
   - **Answer accuracy**: mức phạt khớp đáp án (regex số tiền)
   - **Citation accuracy**: trích dẫn đúng Điều/Khoản
