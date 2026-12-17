@@ -50,3 +50,33 @@ def test_ask_response_json_roundtrip():
 def test_ask_response_requires_all_fields():
     with pytest.raises(ValidationError):
         AskResponse(question="q", answer="a")
+
+
+# ---------- bước 3.5: khuôn con có kiểu rõ ràng (Swagger hiện đúng tên trường) ----------
+
+def test_source_typed_children():
+    s = Source(vi_tri="điểm m khoản 3 Điều 6", van_ban="Nghị định 168/2024/NĐ-CP", noi_dung=["m) ..."],
+               sua_doi=[{"loai": "sua_doi", "can_cu": "khoản 4 Điều 1 Nghị định số 238/2026/NĐ-CP"}],
+               chuyen_tiep={"van_ban": "Nghị định số 238/2026/NĐ-CP", "vi_tri": "Điều 21", "nguyen_van": ["..."],
+                            "hieu_luc_tu": "2026-08-15", "hieu_luc_nguyen_van": "1. ..."},
+               truoc_sua_doi={"lines": ["m) cũ"], "cau_dan": ["3. Phạt tiền ..."], "moi": False})
+    assert s.sua_doi[0].can_cu.startswith("khoản 4 Điều 1")
+    assert s.chuyen_tiep.hieu_luc_tu == "2026-08-15" and s.truoc_sua_doi.moi is False
+
+
+def test_source_empty_dict_becomes_null():
+    s = Source(vi_tri="x", van_ban="y", chuyen_tiep={}, truoc_sua_doi={})   # pipeline trả {} khi không có
+    assert s.chuyen_tiep is None and s.truoc_sua_doi is None
+
+
+def test_source_rejects_wrong_shape():
+    with pytest.raises(ValidationError):
+        Source(vi_tri="x", van_ban="y", sua_doi=[{"loai": "sua_doi"}])   # thiếu can_cu
+
+
+def test_openapi_has_no_untyped_dict():
+    from fastapi.testclient import TestClient
+    from src.api.main import app
+    r = TestClient(app).get("/openapi.json")
+    assert "additionalProperties" not in r.text                   # Swagger sẽ không hiện "additionalProp1"
+    assert {"AmendNote", "EffectRule", "Transition", "OldText"} <= r.json()["components"]["schemas"].keys()

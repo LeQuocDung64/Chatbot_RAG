@@ -1,4 +1,4 @@
-# Bước 3.2-3.4: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
+# Bước 3.2-3.5: API FastAPI cho chatbot. Chạy: python -X utf8 -m src.api.main  (Swagger: http://127.0.0.1:8000/docs)
 import time
 from contextlib import asynccontextmanager
 
@@ -33,12 +33,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Chatbot luật xử phạt giao thông đường bộ",
               description="RAG trên Nghị định 168/2024/NĐ-CP (hợp nhất NĐ 238/2026): trả lời kèm trích dẫn "
                           "điểm/khoản/Điều và nguyên văn luật; không có trong văn bản thì từ chối.",
-              version="0.4.0", default_response_class=UTF8JSONResponse,
+              version="0.5.0", default_response_class=UTF8JSONResponse,
               lifespan=lifespan)
 
 
 # Kiểm tra server sống, index mở được, có bao nhiêu chunk, có cũ không
-@app.get("/health", response_model=Health)
+@app.get("/health", response_model=Health, summary="Kiểm tra server và index")
 def health() -> Health:
     col = collection()
     return Health(status="ok", embedding_model=EMBEDDING_MODEL, gemini_model=GEMINI_MODEL,
@@ -51,7 +51,10 @@ ERRORS = {code: {"model": ErrorDetail, "description": f"Gemini lỗi: {kind}"} f
 
 
 # Hỏi 1 câu. Hàm thường (def, không async): FastAPI chạy trong thread riêng nên embed / gọi Gemini không chặn server
-@app.post("/ask", response_model=AskResponse, responses=ERRORS)
+@app.post("/ask", response_model=AskResponse, responses=ERRORS, summary="Hỏi về mức phạt giao thông",
+          description="Trả lời kèm trích dẫn điểm/khoản/Điều và nguyên văn luật (`sources`). Không có trong văn bản → "
+                      "`refused=true`. Câu hỏi có nhắc thời điểm (ví dụ \"tháng 3/2026\") → kèm quy định chuyển tiếp "
+                      "và nguyên văn trước sửa đổi.")
 def ask_endpoint(req: AskRequest):
     t0 = time.perf_counter()
     try:
