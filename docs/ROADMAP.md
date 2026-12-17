@@ -176,7 +176,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ## Giai đoạn 6: Cải tiến và so sánh (~1 tuần)
 
-- [ ] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk). Ca cần sửa: "xe đạp dàn hàng ngang 3 xe" → c0079 hạng 70 vì chữ "xe đạp" chỉ có ở tiêu đề Điều 9, không có trong chunk
+- [x] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk). Ca cần sửa: "xe đạp dàn hàng ngang 3 xe" → c0079 hạng 70 vì chữ "xe đạp" chỉ có ở tiêu đề Điều 9, không có trong chunk
 - [ ] 6.2 Hybrid search: BM25 + semantic (`EnsembleRetriever` hoặc tự cài RRF)
 - [ ] 6.3 Reranker (ví dụ `BAAI/bge-reranker-v2-m3`)
 - [ ] 6.4 Điền bảng so sánh:

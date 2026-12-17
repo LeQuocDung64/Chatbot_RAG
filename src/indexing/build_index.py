@@ -2,8 +2,10 @@
 # index trên đĩa embed 325 chunk mất ~150 giây. Làm 1 lần, lưu lại; khi chatbot
 # khởi động chỉ việc mở index (dưới 1 giây) rồi embed câu hỏi (~0,1 giây).
 # Mỗi lần chạy sẽ XÓA collection cũ rồi tạo lại từ đầu -> index luôn khớp với file Word hiện tại.
+# Bước 6.1: 2 cách cắt chunk, mỗi cách 1 collection riêng; chọn bằng biến môi trường CHUNKING hoặc --chunking.
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -16,13 +18,35 @@ import numpy as np
 
 from src.config import EMBEDDING_MODEL, RAW_DIR, ROOT_DIR, VECTORSTORE_DIR
 from src.indexing.embedder import embed_documents, embed_query
+from src.ingest import chunker_khoan
 from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE, block_line, check, make_chunks
 from src.ingest.cleaner import clean_blocks, normalize, squash
 from src.ingest.loader import SOURCE_DOCX, load_docx
 from src.ingest.structure import KHOAN_RE, tag_blocks
 
-COLLECTION_NAME = "nd168_char1000"
 ADD_BATCH = 100   # số chunk gửi vào Chroma mỗi lần
+
+# Cách cắt -> collection, hàm cắt, hàm kiểm tra, kích thước. "char": theo ký tự (1.4); "khoan": theo Điều/khoản (6.1)
+CHUNKINGS = {
+    "char": {"collection": "nd168_char1000", "make": make_chunks, "check": lambda ch, bl: check(ch, bl, CHUNK_SIZE),
+             "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP},
+    "khoan": {"collection": "nd168_khoan", "make": chunker_khoan.make_chunks, "check": chunker_khoan.check,
+              "chunk_size": chunker_khoan.MAX_CHARS, "chunk_overlap": 0},
+}
+DEFAULT_CHUNKING = "khoan"   # 6.1: chấm tốt hơn char (mức phạt 47/69 so với 41/69)
+
+
+# Cách cắt đang dùng: biến môi trường CHUNKING (mặc định DEFAULT_CHUNKING); sai tên thì báo lỗi rõ
+def chunking() -> str:
+    name = os.getenv("CHUNKING") or DEFAULT_CHUNKING
+    if name not in CHUNKINGS:
+        raise RuntimeError(f"CHUNKING='{name}' không hợp lệ, chọn một trong: {', '.join(CHUNKINGS)}")
+    return name
+
+
+# Tên collection Chroma của cách cắt đang dùng
+def collection_name() -> str:
+    return CHUNKINGS[chunking()]["collection"]
 
 
 # Mở, tạo DB ChromaDB trong thư mục vectorstore/
@@ -35,7 +59,8 @@ def get_client():
 
 
 # Mở collection đã build; báo lỗi nếu chưa build hoặc khác embedding model
-def get_collection(name: str = COLLECTION_NAME):
+def get_collection(name: str | None = None):
+    name = name or collection_name()
     client = get_client()
     try:
         col = client.get_collection(name)
@@ -88,7 +113,7 @@ def clean_orphan_dirs(store_dir: Path = VECTORSTORE_DIR) -> tuple[int, float, li
 # Phát hiện index cũ: lưu hash SHA-256 của file luật + code vào metadata collection;
 # lúc mở index, tính lại và so sánh.
 CODE_FILES = ["src/ingest/loader.py", "src/ingest/cleaner.py", "src/ingest/structure.py",
-              "src/ingest/chunker.py", "src/indexing/build_index.py"]
+              "src/ingest/chunker.py", "src/ingest/chunker_khoan.py", "src/indexing/build_index.py"]
 
 
 # Tính mã SHA-256 của 1 file 
@@ -327,13 +352,15 @@ def build() -> tuple[list, np.ndarray, list, list]:
     fp = fingerprint()
     cleaned, _ = clean_blocks(load_docx())
     blocks = tag_blocks(cleaned)
-    chunks = make_chunks(blocks)
-    problems = check(chunks, blocks, CHUNK_SIZE)
+    name, cfg = chunking(), CHUNKINGS[chunking()]
+    chunks = cfg["make"](blocks)
+    problems = cfg["check"](chunks, blocks)
     if problems:   # không build index từ chunk lỗi
         for p in problems:
             print("  !", p)
         sys.exit(1)
-    print(f"Chunk: {len(chunks)} (size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP}) | kiểm tra chunk: đạt")
+    print(f"Cách cắt: {name} -> collection '{cfg['collection']}'")
+    print(f"Chunk: {len(chunks)} (size={cfg['chunk_size']}, overlap={cfg['chunk_overlap']}) | kiểm tra chunk: đạt")
 
     by_index = {b.index: b for b in blocks}
     leads = khoan_leads(blocks)
@@ -359,13 +386,13 @@ def build() -> tuple[list, np.ndarray, list, list]:
     print(f"Embed xong: {vecs.shape} trong {time.perf_counter() - t0:.1f}s")
 
     client = get_client()
-    if COLLECTION_NAME in [c.name for c in client.list_collections()]:
-        client.delete_collection(COLLECTION_NAME)   # build lại sạch, không lẫn chunk cũ
+    if cfg["collection"] in [c.name for c in client.list_collections()]:
+        client.delete_collection(cfg["collection"])   # build lại sạch, không lẫn chunk cũ; collection kia giữ nguyên
     col = client.create_collection(
-        COLLECTION_NAME,
+        cfg["collection"],
         # Thêm thông tin build để biết index được tạo bằng model / cách cắt nào.
-        metadata={"hnsw:space": "cosine", "embedding_model": EMBEDDING_MODEL,
-                  "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP,
+        metadata={"hnsw:space": "cosine", "embedding_model": EMBEDDING_MODEL, "chunking": name,
+                  "chunk_size": cfg["chunk_size"], "chunk_overlap": cfg["chunk_overlap"],
                   "so_chunk": len(chunks), "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                   **fp},   # bước 2.0b: hash file luật + code, đã tính TRƯỚC khi đọc file
     )
@@ -377,7 +404,7 @@ def build() -> tuple[list, np.ndarray, list, list]:
                 metadatas=[to_metadata(c, cd, hl, kd) for c, cd, hl, kd in
                            zip(part, cau_dans[i:i + ADD_BATCH], hieu_lucs[i:i + ADD_BATCH],
                                khoan_diems[i:i + ADD_BATCH])])
-    print(f"Đã ghi {col.count()} chunk vào collection '{COLLECTION_NAME}' tại {VECTORSTORE_DIR}")
+    print(f"Đã ghi {col.count()} chunk vào collection '{cfg['collection']}' tại {VECTORSTORE_DIR}")
     law = law_text_map(blocks)
     LAW_TEXT_FILE.write_text(json.dumps(law, ensure_ascii=False), encoding="utf-8")
     print(f"Đã ghi bảng tra nguyên văn: {len(law)} vị trí -> {LAW_TEXT_FILE.name}")
@@ -468,18 +495,24 @@ def verify(chunks: list, vecs: np.ndarray, blocks: list, cau_dans: list, hieu_lu
         if not m or f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}" != tr["hieu_luc_tu"] or tr["hieu_luc_tu"] != "2026-08-15":
             problems.append("ngày hiệu lực NĐ 238 không khớp nguyên văn")
 
-    # 2) Top 5 tìm qua Chroma phải trùng với tính tay (vecs @ q).
+    # 2) Top 5 tìm qua Chroma phải trùng với tính tay (vecs @ q). So theo ĐIỂM (lệch <= 1e-4): 2 chunk gần bằng điểm
+    # thì Chroma (tìm xấp xỉ HNSW) có thể đổi thứ tự của chúng, đó không phải lỗi index (bước 6.1)
     for q in ["Xe máy không đội mũ bảo hiểm phạt bao nhiêu?", "Ô tô vượt đèn đỏ bị phạt thế nào?"]:
         qv = embed_query(q)
-        exact = [chunks[i].chunk_id for i in np.argsort(-(vecs @ qv))[:5]]
+        scores = vecs @ qv
+        exact = [chunks[i].chunk_id for i in np.argsort(-scores)[:5]]
         res = col.query(query_embeddings=[qv.tolist()], n_results=5)
-        if res["ids"][0] != exact:
+        got = [1 - d for d in res["distances"][0]]
+        if not np.allclose(got, np.sort(scores)[::-1][:5], atol=1e-4):
             problems.append(f"top 5 của Chroma {res['ids'][0]} khác tính tay {exact} cho: {q}")
     return problems
 
 
 # Chạy bước 1.6: build index, kiểm tra, thử 1 truy vấn
 def main() -> None:
+    if "--chunking" in sys.argv:     # --chunking khoan: build collection của cách cắt đó
+        os.environ["CHUNKING"] = sys.argv[sys.argv.index("--chunking") + 1]
+        chunking()                   # sai tên -> dừng ngay, trước khi embed
     if "--clean-only" in sys.argv:   # chỉ dọn thư mục rác, không build lại
         report_clean()
         return

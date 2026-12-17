@@ -1,10 +1,12 @@
 # Bước 5.2: chấm chatbot trên eval/testset.jsonl bằng 4 thước đo: Hit@k, mức phạt, trích dẫn, từ chối.
 # Bước 5.3: giãn nhịp gọi Gemini theo giới hạn lượt/phút của gói miễn phí + chờ lâu rồi hỏi lại khi vẫn hết lượt.
 # Bước 5.4: --save TÊN ghi cấu hình + điểm số + từng câu vào eval/results/<ngày>_<TÊN>.json làm mốc so sánh.
+# Bước 6.1: --chunking char|khoan chọn collection (cách cắt chunk) để chấm.
 
 import argparse
 import hashlib
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -13,8 +15,7 @@ import time
 from datetime import date
 
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL, ROOT_DIR
-from src.indexing.build_index import COLLECTION_NAME
-from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE
+from src.indexing.build_index import CHUNKINGS, chunking, collection_name
 from src.rag.pipeline import MIN_SCORE, TOP_K, LLMError, ask, positions, retrieve
 
 TESTSET_FILE = ROOT_DIR / "eval" / "testset.jsonl"
@@ -187,7 +188,8 @@ def git_version() -> str:
 def run_config(retrieval_only: bool, n: int, rpm: float, pacer, elapsed_s: float) -> dict:
     return {"date": date.today().isoformat(), "mode": "retrieval_only" if retrieval_only else "full",
             "gemini_model": None if retrieval_only else GEMINI_MODEL, "embedding_model": EMBEDDING_MODEL,
-            "collection": COLLECTION_NAME, "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP,
+            "chunking": chunking(), "collection": collection_name(),
+            "chunk_size": CHUNKINGS[chunking()]["chunk_size"], "chunk_overlap": CHUNKINGS[chunking()]["chunk_overlap"],
             "top_k": TOP_K, "min_score": MIN_SCORE, "questions": n,
             "testset_sha256": hashlib.sha256(TESTSET_FILE.read_bytes()).hexdigest()[:12],
             "git": git_version(), "rpm": None if retrieval_only else rpm,
@@ -244,7 +246,10 @@ def main() -> None:
     p.add_argument("--ids", help="chỉ chấm các câu này, ví dụ q003,q041")
     p.add_argument("--rpm", type=float, default=RPM, help=f"lượt gọi Gemini tối đa mỗi phút (mặc định {RPM})")
     p.add_argument("--save", metavar="TÊN", help="lưu kết quả vào eval/results/<ngày>_<TÊN>.json")
+    p.add_argument("--chunking", choices=list(CHUNKINGS), help="cách cắt chunk / collection (mặc định: biến CHUNKING)")
     args = p.parse_args()
+    if args.chunking:
+        os.environ["CHUNKING"] = args.chunking   # đặt trước lần retrieve đầu tiên (collection mở lười)
 
     rows = load_testset()
     if args.ids:

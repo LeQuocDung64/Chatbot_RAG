@@ -45,7 +45,7 @@ def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "embedding_model": main.EMBEDDING_MODEL, "gemini_model": main.GEMINI_MODEL,
-                        "collection": "nd168_char1000", "chunks": 325, "index_stale": []}
+                        "collection": main.collection_name(), "chunks": 325, "index_stale": []}
 
 
 def test_ask_answer(client):
