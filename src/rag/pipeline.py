@@ -21,7 +21,6 @@ TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ng
 # câu khác hẳn chủ đề: 0,30-0,49). Câu ngoài luật nhưng giống chủ đề (0,59-0,65) vẫn để prompt từ chối.
 MIN_SCORE = 0.50
 
-# Câu từ chối cố định (code khác so sánh đúng nguyên câu này)
 NO_INFO = "Không có thông tin trong văn bản được cung cấp."
 
 # Lời dặn hệ thống (system instruction) cho Gemini
@@ -32,6 +31,10 @@ Quy tắc:
 3. Khi nêu mức phạt, ghi rõ điểm, khoản, Điều và tên văn bản, ví dụ: (điểm h khoản 2 Điều 7 Nghị định 168/2024/NĐ-CP).
 4. Chú ý loại phương tiện: mỗi Điều áp dụng cho một loại xe (xem tiêu đề Điều trong tài liệu).
    Mức phạt của một điểm nằm ở câu dẫn của khoản chứa điểm đó (dòng "Câu dẫn khoản ..." hoặc dòng mở đầu khoản).
+   Nếu câu hỏi KHÔNG nói loại xe (chỉ nói "lái xe", "chạy xe"...) mà tài liệu có quy định cho nhiều loại xe: KHÔNG từ chối;
+   trả lời TÁCH theo từng loại xe có trong tài liệu (mỗi loại ghi mức phạt và điểm, khoản, Điều),
+   rồi thêm câu cuối: "Bạn nói rõ loại xe để có mức phạt chính xác."
+   Câu hỏi ĐÃ nói loại xe ("xe máy" là xe mô tô, xe gắn máy; "ô tô"; "xe đạp"...) thì chỉ trả lời loại xe đó, KHÔNG thêm câu trên.
 5. Tài liệu có dòng "Lưu ý: Điều ... sửa đổi, bổ sung Nghị định số ...": mọi Điều, khoản, điểm nhắc tới trong phần đó
    (kể cả trong ngoặc kép) là của Nghị định khác đó, KHÔNG phải của Nghị định 168/2024/NĐ-CP.
    a) Không dùng phần đó làm quy định hay mức phạt của Nghị định 168/2024/NĐ-CP.

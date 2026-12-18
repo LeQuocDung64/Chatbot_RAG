@@ -190,6 +190,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 | E. C + Mở rộng câu hỏi (từ điển) | 46.4% (32/69) | 89.9% (62/69) | 88.4% (61/69) | 88.4% (61/69) | 89.9% (71/79) | 1.9 s |
 
 - [x] 6.5 Sửa câu xe máy trượt tìm kiếm (vượt đèn đỏ, nồng độ cồn, cao tốc, đèn ban đêm: Điều 7 không vào top 5 → từ chối nhầm)
+- [x] 6.6 Câu không nói loại xe ("đi nhậu lái xe phạt bao nhiêu?"): trả lời tách theo từng loại xe thay vì từ chối
 
 ---
 
