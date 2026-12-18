@@ -193,7 +193,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 ## Giai đoạn 7: Logging và latency
 
 - [x] 7.1 `logger.py`: ghi JSONL mỗi request (thời gian, câu hỏi, t_retrieve, t_llm, tổng latency, có từ chối không)
-- [ ] 7.2 Script tính latency p50/p95 từ log
+- [x] 7.2 Script tính latency p50/p95 từ log
 
 ---
 
