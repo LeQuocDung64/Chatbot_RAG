@@ -1,0 +1,29 @@
+# Bước 8.2: chạy API + giao diện bằng 1 lệnh: docker compose up
+# 2 service dùng chung image trafficbot-api 
+services:
+  api:
+    build: .
+    image: trafficbot-api
+    env_file: .env                    # key Gemini đọc lúc chạy,
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs              # log request ghi ra thư mục logs/ 
+    healthcheck:                      # khi /health trả lời, tức đã nạp xong model + index
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+
+  ui:
+    image: trafficbot-api
+    pull_policy: never                # image tự build ở service api, không tải từ Docker Hub
+    command: ["streamlit", "run", "app/streamlit_app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+    environment:                     
+      API_URL: http://api:8000        
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy   # ui chờ api sẵn sàng

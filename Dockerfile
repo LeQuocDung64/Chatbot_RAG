@@ -23,6 +23,7 @@ ENV HF_HUB_OFFLINE=1 \
 
 COPY src/ src/
 COPY app/ app/
+COPY .streamlit/ .streamlit/
 COPY data/raw/hop-nhat-nd-168.docx data/raw/
 COPY vectorstore/ vectorstore/
 
