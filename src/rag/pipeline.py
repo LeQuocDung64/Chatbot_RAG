@@ -13,6 +13,7 @@ from src.config import GEMINI_API_KEY, GEMINI_MODEL
 from src.indexing.build_index import LAW_TEXT_FILE, LAW_TEXT_OLD_FILE, TRANSITION_FILE, VAN_BAN_RE, get_collection, stale_reasons
 from src.indexing.embedder import embed_query
 from src.rag.hybrid import BM25, retrieval, rrf
+from src.rag.query_expand import expand, expand_on
 from src.rag.rerank import CANDIDATES, rerank, rerank_on
 
 TOP_K = 5   # số chunk đưa cho Gemini; 5 x ~850 ký tự ~ 4.000 ký tự ngữ cảnh, đủ mà không loãng
@@ -150,11 +151,13 @@ def best_score(hits: list) -> float:
 # Tìm k chunk liên quan nhất (Retrieve). semantic: theo cosine; hybrid (6.2): gộp hạng cosine + hạng BM25 bằng RRF.
 # Hit.score luôn là cosine (để so ngưỡng), thứ tự trả về mới là thứ tự RRF.
 # Bước 6.3: RERANK=on -> lấy CANDIDATES ứng viên rồi để reranker xếp lại, giữ k chunk điểm reranker cao nhất
+# Bước 6.5: EXPAND=on -> câu dùng để tìm (embedding + BM25) được ghép thêm cụm từ của luật; reranker vẫn chấm câu gốc
 def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
     hybrid, reranked = retrieval() == "hybrid", rerank_on()
     want = max(k, CANDIDATES) if reranked else k
     n = collection().count() if hybrid else want   # hybrid: lấy cosine của mọi chunk để xếp hạng đầy đủ
-    res = collection().query(query_embeddings=[embed_query(question).tolist()], n_results=n,
+    search = expand(question) if expand_on() else question
+    res = collection().query(query_embeddings=[embed_query(search).tolist()], n_results=n,
                                  include=["documents", "metadatas", "distances"])
     hits = []
     for cid, dist, meta, doc in zip(res["ids"][0], res["distances"][0], res["metadatas"][0],
@@ -170,7 +173,7 @@ def retrieve(question: str, k: int = TOP_K) -> list[Hit]:
                         diem=json.loads(meta.get("diem", "[]"))))
     if hybrid:
         by_id = {h.chunk_id: h for h in hits}
-        order = rrf([[h.chunk_id for h in hits], bm25_index().rank(question)])
+        order = rrf([[h.chunk_id for h in hits], bm25_index().rank(search)])
         hits = [by_id[c] for c in order[:want]]
     if reranked:
         return rerank(question, hits[:want], k)

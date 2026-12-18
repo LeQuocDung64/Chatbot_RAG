@@ -14,6 +14,7 @@ DEFAULT_ROWS = {
     "B. Chunk theo Điều/Khoản + semantic": "2026-12-17_khoan_full.json",
     "C. B + Hybrid (BM25 + semantic)": "2026-12-17_hybrid_full.json",
     "D. C + Reranker": "2026-12-17_rerank_full.json",
+    "E. C + Mở rộng câu hỏi (từ điển)": "2026-12-18_expand_full.json",
 }
 COLUMNS = ["Hit@1", "Hit@5", "Answer acc", "Citation acc", "Refusal acc", "Latency p50"]
 METRIC = {"Hit@1": "Hit@1", "Hit@5": "Hit@5", "Answer acc": "Mức phạt", "Citation acc": "Trích dẫn",
@@ -28,7 +29,9 @@ def load(path) -> dict:
 # Mô tả cấu hình của 1 lần chấm; file lưu trước 6.1 / 6.2 chưa có trường -> lúc đó chỉ có char / semantic
 def describe(config: dict) -> str:
     rerank = "+ rerank" if config.get("rerank_model") else ""
-    return " ".join(x for x in (config.get("chunking") or "char", config.get("retrieval") or "semantic", rerank) if x)
+    expand = "+ expand" if config.get("expand") else ""   # 6.5; file trước 6.5 không có -> tắt
+    return " ".join(x for x in (config.get("chunking") or "char", config.get("retrieval") or "semantic", rerank, expand)
+                    if x)
 
 
 # Kiểm tra các lần chấm so sánh được: cùng bộ câu hỏi, đều là bản chấm đầy đủ; trả về danh sách lỗi
