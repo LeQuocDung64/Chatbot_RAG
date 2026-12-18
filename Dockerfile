@@ -30,6 +30,8 @@ COPY --chown=user app/ app/
 COPY --chown=user .streamlit/ .streamlit/
 COPY --chown=user data/raw/hop-nhat-nd-168.docx data/raw/
 COPY --chown=user vectorstore/ vectorstore/
+COPY --chown=user start.sh .
 
-EXPOSE 8000
-CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Bước 9.2: mặc định chạy như trên HF Spaces (API nội bộ + giao diện cổng 7860); compose ghi đè lệnh cho từng service
+EXPOSE 7860
+CMD ["bash", "start.sh"]

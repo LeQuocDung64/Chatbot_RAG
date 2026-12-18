@@ -1,0 +1,2 @@
+# Bước 9.2: script chạy trong container Linux phải xuống dòng kiểu LF (CRLF làm bash báo lỗi "\r")
+*.sh text eol=lf

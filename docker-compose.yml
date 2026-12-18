@@ -4,6 +4,7 @@ services:
   api:
     build: .
     image: trafficbot-api
+    command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]   # 9.2: image mặc định chạy start.sh
     env_file: .env                    # key Gemini đọc lúc chạy,
     ports:
       - "8000:8000"

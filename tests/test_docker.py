@@ -42,4 +42,6 @@ def test_copy_sources_exist():
 
 # API phải nghe 0.0.0.0 ->  máy ngoài container mới gọi được
 def test_api_listens_all_interfaces():
-    assert '"--host", "0.0.0.0"' in DOCKERFILE and "src.api.main:app" in DOCKERFILE
+    import yaml   # 9.2: Dockerfile chạy start.sh, lệnh API riêng nằm ở service api của compose
+    cmd = yaml.safe_load((ROOT_DIR / "docker-compose.yml").read_text(encoding="utf-8"))["services"]["api"]["command"]
+    assert "src.api.main:app" in cmd and cmd[cmd.index("--host") + 1] == "0.0.0.0"
