@@ -36,9 +36,9 @@ Danh sách đầy đủ và link tải chính thức nằm ở [data/SOURCES.md]
 
 ### ⚠️ Vấn đề quan trọng: nghị định sửa đổi
 NĐ 238 **không chép lại toàn bộ** NĐ 168. Nó chỉ ghi kiểu *"Sửa đổi khoản 2 Điều 7 như sau: ..."*.
-Nếu đưa cả hai văn bản vào ChromaDB một cách ngây thơ, chatbot có thể lấy **mức phạt cũ đã bị thay thế**.
+Nếu đưa cả hai văn bản vào ChromaDB một cách bình thường, chatbot có thể lấy **mức phạt cũ đã bị thay thế**.
 
-Có 3 cách xử lý (bạn sẽ chọn ở bước 1.1):
+Có 3 cách xử lý :
 
 | Cách | Ưu điểm | Nhược điểm |
 |---|---|---|
@@ -76,7 +76,7 @@ Chatbot_RAG/
 
 ---
 
-## Giai đoạn 0: Chuẩn bị môi trường (~0,5 ngày)
+## Giai đoạn 0: Chuẩn bị môi trường
 
 - [x] 0.1 Khung thư mục, `.gitignore`, `.env.example`, `requirements.txt`, `src/config.py`
 - [x] 0.2 Script `scripts/check_gemini.py` gọi thử Gemini
@@ -87,7 +87,7 @@ Chatbot_RAG/
 
 ---
 
-## Giai đoạn 1: RAG cơ bản trên terminal (~1 tuần)
+## Giai đoạn 1: RAG cơ bản trên terminal
 
 - [x] 1.0 Chọn cách xử lý sửa đổi: **A, văn bản hợp nhất**
 - [x] 1.1a Tải bản Word chính thức từ Công báo (NĐ 168 phần 1 + 2, NĐ 238), ghi vào `data/SOURCES.md`
@@ -120,7 +120,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 2: Chống bịa và trích dẫn (~3–4 ngày)
+## Giai đoạn 2: Chống bịa và trích dẫn
 
 - [x] 2.0 **Câu dẫn khoản**: khi build index, gắn vào metadata của chunk bắt đầu giữa khoản (201/325 chunk) nguyên văn dòng mở đầu khoản (chứa mức phạt); pipeline chèn dòng này vào prompt. Không đổi chunk/vector → giai đoạn 6 vẫn so sánh công bằng
 - [x] 2.0b **Cảnh báo index cũ**: lưu SHA-256 của file luật + code xử lý (loader/cleaner/structure/chunker/build_index) vào metadata collection; khi mở index so lại, lệch thì cảnh báo build lại; khác embedding model thì báo lỗi
@@ -140,7 +140,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 3: Backend FastAPI (~2–3 ngày)
+## Giai đoạn 3: Backend FastAPI
 
 - [x] 3.1 `schemas.py`: `AskRequest {question, top_k?}`, `AskResponse {answer, citations, sources, latency_ms}`: `src/api/schemas.py` (Pydantic): `AskRequest` (câu hỏi 3–500 ký tự, gộp khoảng trắng; `top_k` 1–10, mặc định 5), `AskResponse` (+ `refused`, `retrieved`, `llm_skipped`, `not_found`, `unverified`, `blocked`), `Source`, `Retrieved`, `Latency`, `Health`, `ErrorDetail`; 11 test trong `tests/test_api_schemas.py`
 - [x] 3.2 `main.py`: `POST /ask`, `GET /health`: `src/api/main.py`, endpoint đồng bộ (FastAPI chạy trong thread), `python -X utf8 -m src.api.main` (cổng 8000). Chạy thật: mũ bảo hiểm → 200, đúng điểm h khoản 2 Điều 7; phở → từ chối không gọi Gemini (125 ms); request đầu chậm 17 s vì nạp bge-m3 lúc đó (→ 3.3); JSON khai báo `charset=utf-8` (PowerShell 5.1 đọc đúng tiếng Việt). 8 test TestClient
@@ -150,7 +150,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 4: Giao diện Streamlit (~2 ngày)
+## Giai đoạn 4: Giao diện Streamlit
 
 - [x] 4.1 Ô chat, gọi API bằng `requests` (URL đọc từ biến môi trường `API_URL`): `app/streamlit_app.py`, `st.chat_input` + `st.chat_message`, lịch sử chat trong `st.session_state`; giao diện chỉ gọi HTTP, không import `src/`; mặc định `http://127.0.0.1:8000`, timeout 120 s. Chạy thật: mũ bảo hiểm → điểm h khoản 2 Điều 7; phở → từ chối, lịch sử giữ 2 lượt. Giao diện: theme xanh lam có cả chế độ sáng và tối, theo cài đặt máy (`.streamlit/config.toml`), sidebar nguồn luật + nút xóa hội thoại, câu trả lời nhiều ý thành gạch đầu dòng, số tiền in đậm, trích dẫn thành nhãn, từ chối hiện khung thông báo (`app/formatting.py`, chỉ thêm markdown, không đổi chữ). 12 test giao diện + định dạng (98 pass)
 - [x] 4.2 Câu trả lời ở trên, `st.expander` chứa từng đoạn luật gốc + Điều/Khoản: mỗi vị trí trích dẫn 1 khung (lấy từ `sources` của API, không qua Gemini): câu dẫn khoản + nội dung điểm, ghi chú sửa đổi, hiệu lực riêng; câu hỏi có thời điểm thêm Điều 21 NĐ 238 + nguyên văn trước sửa đổi. Chặn markdown biến "3. Phạt tiền" thành danh sách đánh số. Chạy thật: ghế trẻ em tháng 3/2026 → 5 dòng hiển thị khớp tuyệt đối `law_text.json` / `law_text_old.json` / `transition.json`. 9 test mới (107 pass)
@@ -158,7 +158,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 5: Bộ test và đánh giá (~1 tuần)
+## Giai đoạn 5: Bộ test và đánh giá
 
 - [x] 5.1 `eval/testset.jsonl`: 50–100 câu `{question, expected_dieu, expected_khoan, expected_fine, in_scope}`
   - ~10–15% câu ngoài phạm vi
@@ -174,7 +174,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 6: Cải tiến và so sánh (~1 tuần)
+## Giai đoạn 6: Cải tiến và so sánh
 
 - [x] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk). Ca cần sửa: "xe đạp dàn hàng ngang 3 xe" → c0079 hạng 70 vì chữ "xe đạp" chỉ có ở tiêu đề Điều 9, không có trong chunk
 - [x] 6.2 Hybrid search: BM25 + semantic (`EnsembleRetriever` hoặc tự cài RRF)
@@ -190,14 +190,14 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 7: Logging và latency (~1 ngày)
+## Giai đoạn 7: Logging và latency
 
-- [ ] 7.1 `logger.py`: ghi JSONL mỗi request (thời gian, câu hỏi, t_retrieve, t_llm, tổng latency, có từ chối không)
+- [x] 7.1 `logger.py`: ghi JSONL mỗi request (thời gian, câu hỏi, t_retrieve, t_llm, tổng latency, có từ chối không)
 - [ ] 7.2 Script tính latency p50/p95 từ log
 
 ---
 
-## Giai đoạn 8: Docker (~2–3 ngày)
+## Giai đoạn 8: Docker
 
 - [ ] 8.1 `Dockerfile`: tải sẵn embedding model lúc build
 - [ ] 8.2 `docker-compose.yml`: service `api` + `ui`, chạy bằng `docker compose up`
@@ -205,7 +205,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 9: Deploy Hugging Face Spaces (~1–2 ngày)
+## Giai đoạn 9: Deploy Hugging Face Spaces
 
 - [ ] 9.1 Space loại **Docker** (HF **không** chạy docker-compose: 1 container, 1 cổng 7860)
 - [ ] 9.2 `start.sh`: uvicorn cổng 8000 (nội bộ) + Streamlit cổng 7860
@@ -214,7 +214,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ---
 
-## Giai đoạn 10: README chuyên nghiệp (~1–2 ngày)
+## Giai đoạn 10: README chuyên nghiệp
 
 - [ ] Bài toán, sơ đồ kiến trúc (Mermaid), tech stack
 - [ ] Cách chạy: local, Docker

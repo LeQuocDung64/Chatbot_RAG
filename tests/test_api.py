@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from src.api import main
 from src.rag.pipeline import NO_INFO, Answer, Hit, LLMError
 
+from src.utils.logger import read_records
 from tests.conftest import SOURCE
 
 HIT = Hit(chunk_id="c0051", score=0.72412, text="h) Không đội mũ bảo hiểm;", tu="điểm h khoản 2 Điều 7",
@@ -21,8 +22,9 @@ SRC = {"vi_tri": "điểm h khoản 2 Điều 7", "van_ban": "Nghị định 168
 
 # Thay ask() bằng hàm giả, ghi lại tham số được gọi
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.setenv("REQUEST_LOG", str(tmp_path / "requests.jsonl"))   # 7.1: log vào thư mục tạm, không đụng logs/
 
     def fake_ask(question, k):
         calls.append((question, k))
@@ -59,6 +61,10 @@ def test_ask_answer(client):
     assert d["retrieved"][0]["score"] == 0.7241
     assert d["latency_ms"]["retrieve_ms"] == 480 and d["latency_ms"]["llm_ms"] == 3200
     assert d["latency_ms"]["total_ms"] >= 0
+    [log] = read_records()   # 7.1: đúng 1 dòng log cho request này
+    assert log["question"] == "Xe máy không đội mũ bảo hiểm phạt bao nhiêu?" and log["status"] == 200
+    assert (log["retrieve_ms"], log["llm_ms"], log["refused"], log["llm_skipped"]) == (480, 3200, False, False)
+    assert log["total_ms"] == d["latency_ms"]["total_ms"] and log["error"] is None
 
 
 def test_ask_refused_without_llm(client):
@@ -66,6 +72,8 @@ def test_ask_refused_without_llm(client):
     assert client.calls[-1] == ("Cách nấu phở bò ngon", 3)
     assert d["refused"] is True and d["llm_skipped"] is True and d["answer"] == NO_INFO
     assert d["citations"] == [] and d["sources"] == []
+    [log] = read_records()
+    assert (log["refused"], log["llm_skipped"], log["llm_ms"]) == (True, True, 0)
 
 
 @pytest.mark.parametrize("body", [{"question": "ab"}, {"question": "Xe máy vượt đèn đỏ?", "top_k": 50}, {}])
@@ -134,6 +142,8 @@ def test_ask_llm_error_status(monkeypatch, client, kind, code):
     assert r.status_code == code
     assert r.json() == {"kind": kind, "message": f"Gemini lỗi {kind}"}   # đúng khuôn ErrorDetail, không traceback
     assert r.headers["content-type"] == "application/json; charset=utf-8"
+    [log] = read_records()   # 7.1: request lỗi vẫn được ghi, kèm mã HTTP và loại lỗi
+    assert (log["status"], log["error"], log["retrieve_ms"], log["refused"]) == (code, kind, None, None)
 
 
 def test_docs_list_error_codes(client):

@@ -10,6 +10,7 @@ from src.config import EMBEDDING_MODEL, GEMINI_MODEL
 from src.indexing.build_index import collection_name, stale_reasons
 from src.indexing.embedder import get_model
 from src.rag.pipeline import LLMError, ask, collection, law_text, law_text_old, retrieve, transition
+from src.utils.logger import make_record, write_record
 
 
 # JSON trả về ghi rõ charset=utf-8: client cũ (PowerShell 5.1) không tự đoán sai bảng mã tiếng Việt
@@ -24,7 +25,7 @@ async def lifespan(app: FastAPI):
     t0 = time.perf_counter()
     get_model()                                # bge-m3 (~2,3 GB) vào RAM
     col = collection()                         # mở Chroma + cảnh báo nếu index cũ
-    law_text(), law_text_old(), transition()   # 3 bảng JSON trong vectorstore/
+    law_text(), law_text_old(), transition()   # bảng JSON trong vectorstore/
     retrieve("khởi động", 1)                   # chạy thử 1 lần: nạp BM25 / reranker (nếu bật), lần encode đầu luôn chậm hơn
     print(f"Đã nạp model + index ({col.count()} chunk) trong {time.perf_counter() - t0:.1f}s", flush=True)
     yield                                      # server nhận request từ đây; sau yield = lúc tắt server
@@ -59,10 +60,14 @@ def ask_endpoint(req: AskRequest):
     t0 = time.perf_counter()
     try:
         a = ask(req.question, req.top_k)
-    except LLMError as e:   # SDK đã thử lại 4 lần mà vẫn lỗi -> trả mã rõ ràng thay vì 500 + traceback
-        return UTF8JSONResponse(status_code=STATUS_BY_KIND.get(e.kind, 500),
+    except LLMError as e:  
+        status = STATUS_BY_KIND.get(e.kind, 500)
+        write_record(make_record(req.question, round((time.perf_counter() - t0) * 1000), status, error=e.kind))
+        return UTF8JSONResponse(status_code=status,
                                 content=ErrorDetail(kind=e.kind, message=str(e)).model_dump())
     total = round((time.perf_counter() - t0) * 1000)
+    write_record(make_record(req.question, total, retrieve_ms=a.timings["retrieve_ms"], llm_ms=a.timings["llm_ms"],
+                             refused=a.refused, llm_skipped=a.llm_skipped))   # bước 7.1
     return AskResponse(
         question=a.question, answer=a.answer, refused=a.refused, citations=a.citations,
         sources=[Source(**s) for s in a.sources],
