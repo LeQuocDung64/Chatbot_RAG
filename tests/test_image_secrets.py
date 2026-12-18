@@ -33,7 +33,7 @@ def key() -> str:
 
 # Trong image không có file .env nào
 def test_no_env_file_in_image(key):
-    code, out = docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c",
+    code, out = docker("run", "--rm", "--user", "root", "--entrypoint", "sh", IMAGE, "-c",
                        "find / -name '.env*' -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null")
     assert code == 0
     assert out.strip() == "", f"Có file .env trong image: {out.strip()}"

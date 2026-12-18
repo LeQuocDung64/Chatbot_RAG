@@ -13,6 +13,10 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+# Bước 9.1: HF Spaces chạy container bằng user ID 1000; từ đây file trong /app thuộc user này (Chroma, log cần ghi)
+RUN useradd -m -u 1000 user && chown user:user /app
+USER user
+
 # Tải sẵn bge-m3 vào HF_HOME; để lớp riêng
 RUN python -c "from huggingface_hub import snapshot_download; snapshot_download('BAAI/bge-m3', allow_patterns=['*.json', 'pytorch_model.bin', 'sentencepiece.bpe.model'])" \
  && HF_HUB_OFFLINE=1 python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3', device='cpu')"
@@ -21,11 +25,11 @@ RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1
 
-COPY src/ src/
-COPY app/ app/
-COPY .streamlit/ .streamlit/
-COPY data/raw/hop-nhat-nd-168.docx data/raw/
-COPY vectorstore/ vectorstore/
+COPY --chown=user src/ src/
+COPY --chown=user app/ app/
+COPY --chown=user .streamlit/ .streamlit/
+COPY --chown=user data/raw/hop-nhat-nd-168.docx data/raw/
+COPY --chown=user vectorstore/ vectorstore/
 
 EXPOSE 8000
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

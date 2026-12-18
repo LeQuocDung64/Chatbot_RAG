@@ -1,4 +1,6 @@
-# Test bước 8.2: docker-compose.yml (không cần chạy Docker)
+# Test bước 8.2: docker-compose.yml 
+import re
+
 import yaml
 
 from src.config import ROOT_DIR
@@ -41,4 +43,4 @@ def test_key_from_env_file_only():
 
 # Theme Streamlit phải có trong image
 def test_streamlit_config_in_image():
-    assert "COPY .streamlit/ .streamlit/" in DOCKERFILE
+    assert re.search(r"^COPY (--chown=\S+ )?\.streamlit/ \.streamlit/$", DOCKERFILE, re.M)

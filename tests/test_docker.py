@@ -33,7 +33,7 @@ def test_downloads_single_weights_file():
 
 # Mọi đường dẫn COPY đều có thật và không bị .dockerignore loại
 def test_copy_sources_exist():
-    sources = re.findall(r"^COPY\s+(\S+)\s+\S+$", DOCKERFILE, re.M)
+    sources = re.findall(r"^COPY\s+(?:--chown=\S+\s+)?(\S+)\s+\S+$", DOCKERFILE, re.M)
     assert sources
     for s in sources:
         assert (ROOT_DIR / s).exists(), s
