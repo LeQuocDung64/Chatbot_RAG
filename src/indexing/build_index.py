@@ -21,6 +21,7 @@ from src.indexing.embedder import embed_documents, embed_query
 from src.ingest import chunker_khoan
 from src.ingest.chunker import CHUNK_OVERLAP, CHUNK_SIZE, block_line, check, make_chunks
 from src.ingest.cleaner import clean_blocks, normalize, squash
+from src.ingest.docx_open import open_docx
 from src.ingest.loader import SOURCE_DOCX, load_docx
 from src.ingest.structure import KHOAN_RE, tag_blocks
 
@@ -113,7 +114,8 @@ def clean_orphan_dirs(store_dir: Path = VECTORSTORE_DIR) -> tuple[int, float, li
 # Phát hiện index cũ: lưu hash SHA-256 của file luật + code vào metadata collection;
 # lúc mở index, tính lại và so sánh.
 CODE_FILES = ["src/ingest/loader.py", "src/ingest/cleaner.py", "src/ingest/structure.py",
-              "src/ingest/chunker.py", "src/ingest/chunker_khoan.py", "src/indexing/build_index.py"]
+              "src/ingest/chunker.py", "src/ingest/chunker_khoan.py", "src/indexing/build_index.py",
+              "src/ingest/docx_open.py"]
 
 
 # Tính mã SHA-256 của 1 file 
@@ -243,10 +245,9 @@ EFFECTIVE_RE = re.compile(r"có hiệu lực thi hành từ ngày (\d{1,2}) thá
 
 # Đọc Điều "Điều khoản chuyển tiếp" và ngày hiệu lực của NĐ 238 -> dict nguyên văn (rỗng nếu thiếu file)
 def transition_rule(docx_path: Path = ND238_DOCX) -> dict:
-    from docx import Document
     if not docx_path.exists():
         return {}
-    paras = [t for t in (normalize(p.text) for p in Document(str(docx_path)).paragraphs) if t]
+    paras = [t for t in (normalize(p.text) for p in open_docx(docx_path).paragraphs) if t]   # 9.4: chạy được trên Linux
     head = next((i for i, t in enumerate(paras) if re.match(r"^Điều \d+\. Điều khoản chuyển tiếp", t)), None)
     # Ngày hiệu lực: đoạn đầu tiên SAU tiêu đề "Điều N. Hiệu lực thi hành" của chính NĐ 238
     # (bỏ đoạn trích trong ngoặc kép - đó là câu chữ NĐ 238 viết lại cho Điều 53 NĐ 168, có ngày khác)

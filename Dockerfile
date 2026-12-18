@@ -25,11 +25,18 @@ RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1
 
+# Bước 9.4: dựng index từ file luật Word ngay lúc build (repo không có vectorstore/); chỉ copy phần build_index cần
+# nên sửa code API / giao diện không phải embed lại
+COPY --chown=user src/__init__.py src/
+COPY --chown=user src/config.py src/
+COPY --chown=user src/ingest/ src/ingest/
+COPY --chown=user src/indexing/ src/indexing/
+COPY --chown=user data/raw/ data/raw/
+RUN python -m src.indexing.build_index
+
 COPY --chown=user src/ src/
 COPY --chown=user app/ app/
 COPY --chown=user .streamlit/ .streamlit/
-COPY --chown=user data/raw/hop-nhat-nd-168.docx data/raw/
-COPY --chown=user vectorstore/ vectorstore/
 COPY --chown=user start.sh .
 
 # Bước 9.2: mặc định chạy như trên HF Spaces (API nội bộ + giao diện cổng 7860); compose ghi đè lệnh cho từng service

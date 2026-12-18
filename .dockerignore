@@ -8,6 +8,7 @@ __pycache__/
 *.pyc
 logs/
 data/processed/
+vectorstore/
 data/raw/*.pdf
 eval/results/
 docs/

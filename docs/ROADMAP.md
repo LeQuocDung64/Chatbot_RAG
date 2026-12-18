@@ -213,8 +213,8 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 - [x] 9.1 Space loại **Docker** (HF **không** chạy docker-compose: 1 container, 1 cổng 7860)
 - [x] 9.2 `start.sh`: uvicorn cổng 8000 (nội bộ) + Streamlit cổng 7860
-- [ ] 9.3 Key lưu trong **Secrets** của Space
-- [ ] 9.4 Quyết định: build vectorstore lúc `docker build` hay commit sẵn
+- [x] 9.3 Key lưu trong **Secrets** của Space
+- [x] 9.4 Quyết định: build vectorstore lúc `docker build` hay commit sẵn
 
 ---
 
