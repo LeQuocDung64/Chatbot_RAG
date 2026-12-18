@@ -179,14 +179,14 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 - [x] 6.1 Chunk theo **Điều → Khoản** (regex `Điều \d+\.`, gắn tiêu đề Điều vào từng chunk). Ca cần sửa: "xe đạp dàn hàng ngang 3 xe" → c0079 hạng 70 vì chữ "xe đạp" chỉ có ở tiêu đề Điều 9, không có trong chunk
 - [x] 6.2 Hybrid search: BM25 + semantic (`EnsembleRetriever` hoặc tự cài RRF)
 - [x] 6.3 Reranker (ví dụ `BAAI/bge-reranker-v2-m3`)
-- [ ] 6.4 Điền bảng so sánh:
+- [x] 6.4 Điền bảng so sánh:
 
-| Cấu hình | Hit@5 | Answer acc | Citation acc | Refusal acc | Latency p50 |
-|---|---|---|---|---|---|
-| A. Chunk theo ký tự + semantic | | | | | |
-| B. Chunk theo Điều/Khoản + semantic | | | | | |
-| C. B + Hybrid (BM25 + semantic) | | | | | |
-| D. C + Reranker | | | | | |
+| Cấu hình | Hit@1 | Hit@5 | Answer acc | Citation acc | Refusal acc | Latency p50 |
+|---|---|---|---|---|---|---|
+| A. Chunk theo ký tự + semantic | 20.3% (14/69) | 59.4% (41/69) | 59.4% (41/69) | 58.0% (40/69) | 64.6% (51/79) | 1.4 s |
+| B. Chunk theo Điều/Khoản + semantic | 26.1% (18/69) | 65.2% (45/69) | 68.1% (47/69) | 65.2% (45/69) | 72.2% (57/79) | 1.4 s |
+| C. B + Hybrid (BM25 + semantic) | 30.4% (21/69) | 78.3% (54/69) | 78.3% (54/69) | 76.8% (53/69) | 83.5% (66/79) | 1.4 s |
+| D. C + Reranker | 47.8% (33/69) | 82.6% (57/69) | 79.7% (55/69) | 79.7% (55/69) | 84.8% (67/79) | 14.0 s |
 
 ---
 
