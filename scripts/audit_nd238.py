@@ -1,19 +1,14 @@
-"""Kiểm toán file hợp nhất: chứng minh KHÔNG có thay đổi nào ngoài chỉ dẫn của NĐ 238.
+# Kiểm toán file hợp nhất: chứng minh KHÔNG có thay đổi nào ngoài chỉ dẫn của NĐ 238.
+# Mỗi đoạn khác biệt phải thuộc đúng 1 trong các loại có căn cứ:
+#   - nd238_text : nguyên văn nội dung mới lấy từ NĐ 238 (Điều 1-18)
+#   - phrase     : đoạn cũ + đúng các chỉ dẫn sửa cụm từ của Điều 19 tại vị trí đó
+#   - repeal     : điểm bị bãi bỏ (khoản 17 Điều 19)
+#   - deleted    : đoạn cũ bị xóa vì nằm trong phần được NĐ 238 thay thế
+# Còn lại là "KHÔNG CÓ CĂN CỨ" -> kiểm toán thất bại.
 
-Chạy từ thư mục gốc project:
-    python -m scripts.audit_nd238
+# Được bỏ qua khi so sánh (không làm đổi nghĩa): ghi chú nguồn "(Được ... NĐ 238)",
+# khoảng trắng (dấu cách, NBSP), dạng Unicode (NFC/NFD).
 
-Cách làm: dựng lại bản ghép NĐ 168 gốc (chưa sửa) trong bộ nhớ, so từng đoạn với file hợp nhất.
-Mỗi đoạn khác biệt phải thuộc đúng 1 trong các loại có căn cứ:
-  - nd238_text : nguyên văn nội dung mới lấy từ NĐ 238 (Điều 1-18)
-  - phrase     : đoạn cũ + đúng các chỉ dẫn sửa cụm từ của Điều 19 tại vị trí đó
-  - repeal     : điểm bị bãi bỏ (khoản 17 Điều 19)
-  - deleted    : đoạn cũ bị xóa vì nằm trong phần được NĐ 238 thay thế
-Còn lại là "KHÔNG CÓ CĂN CỨ" -> kiểm toán thất bại.
-
-Được bỏ qua khi so sánh (không làm đổi nghĩa): ghi chú nguồn "(Được ... NĐ 238)",
-khoảng trắng (dấu cách, NBSP), dạng Unicode (NFC/NFD).
-"""
 import difflib
 import re
 import sys
@@ -27,18 +22,19 @@ from scripts.apply_nd238 import (OPS, PHRASE_OPS, QUOTES, REPEALS, SRC, TARGET, 
 from scripts.merge_nd168 import build_merged
 
 
+# Chuẩn hóa khác biệt không mang nghĩa (Unicode, khoảng trắng) trước khi so
 def norm(text: str) -> str:
-    """Chuẩn hóa những khác biệt KHÔNG mang nghĩa: Unicode, khoảng trắng."""
     text = unicodedata.normalize("NFC", text)
     text = re.sub(r"\s+", " ", text).strip()
     return re.sub(r" ([,;.])", r"\1", text)
 
 
+# Lấy câu chữ luật của đoạn (bỏ ghi chú nguồn NĐ 238)
 def body(text: str) -> str:
-    """Bỏ ghi chú nguồn NĐ 238, chỉ giữ câu chữ của luật."""
     return norm(split_notes(norm(text))[0])
 
 
+# Kiểm toán: so từng đoạn với NĐ 168 gốc, mọi thay đổi phải có căn cứ trong NĐ 238
 def main() -> None:
     base_doc, _ = build_merged()
     base_ps = nonempty(base_doc)

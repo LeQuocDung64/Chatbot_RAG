@@ -1,22 +1,4 @@
-"""Gắn nhãn cấu trúc (Chương, Mục, Điều, khoản, điểm) cho từng khối đã làm sạch.
-
-Dùng chung cho:
-- bước 1.4: chunk theo ký tự vẫn biết mình nằm ở Điều/khoản nào (để trích dẫn ở giai đoạn 2);
-- giai đoạn 6: chunk theo Điều/khoản dùng lại luôn các nhãn này.
-
-Cơ chế: đọc lần lượt từ trên xuống, giữ "vị trí hiện tại" (đang ở Điều mấy, khoản mấy...).
-Gặp dòng mở đầu bằng nhãn thì cập nhật vị trí; các dòng khác thừa hưởng vị trí hiện tại.
-  "Chương II"      -> chuong = "II" (dòng kế tiếp là tên chương)
-  "Mục 1"          -> muc = "1"
-  "Điều 6. Xử..."  -> dieu = 6, tieu_de_dieu = "Xử...", xóa khoản/điểm
-  "2. Phạt..."     -> khoan = "2", xóa điểm        (có cả khoản bổ sung: "1a.", "8a.")
-  "đ) Điều..."     -> diem = "đ"
-
-Bẫy: Điều 52 TRÍCH DẪN nội dung sửa đổi Nghị định 100 trong ngoặc kép “...”, bên trong có
-nhãn "2a.", "d)"... của văn bản KHÁC. Đoạn trích có thể dài nhiều dòng, dòng giữa không bắt đầu
-bằng “. Nên phải đếm ngoặc kép để biết đang ở trong trích dẫn hay không; trong trích dẫn thì
-KHÔNG cập nhật vị trí.
-"""
+# Gắn nhãn cấu trúc (Chương, Mục, Điều, khoản, điểm) cho từng khối đã làm sạch.
 import re
 from dataclasses import dataclass, field
 
@@ -29,6 +11,7 @@ CHUONG_RE = re.compile(r"^Chương ([IVXLC]+)$")
 MUC_RE = re.compile(r"^Mục (\d+)$")
 
 
+# Khối đã gắn nhãn cấu trúc: Chương, Mục, Điều, khoản, điểm, có nằm trong trích dẫn không
 @dataclass
 class TaggedBlock:
     index: int
@@ -45,9 +28,9 @@ class TaggedBlock:
     diem: str | None = None
     trich_dan: bool = False      # True: nằm trong ngoặc kép (nội dung của văn bản khác)
 
+    # Vị trí của khối theo cách viết của luật, ví dụ 'điểm a khoản 2 Điều 6'
     @property
     def vi_tri(self) -> str:
-        """Vị trí theo cách viết của luật: 'điểm a khoản 2 Điều 6'."""
         if self.dieu is None:
             if self.chuong is None:
                 return "Phần mở đầu"          # tên Nghị định, các căn cứ ban hành
@@ -62,6 +45,7 @@ class TaggedBlock:
         return " ".join(parts)
 
 
+# Đọc lần lượt các khối, gắn nhãn Chương/Mục/Điều/khoản/điểm (bỏ qua đoạn trích trong ngoặc kép)
 def tag_blocks(blocks: list[CleanBlock]) -> list[TaggedBlock]:
     out: list[TaggedBlock] = []
     cur = dict(chuong=None, ten_chuong=None, muc=None, ten_muc=None,

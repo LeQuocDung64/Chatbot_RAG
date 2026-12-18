@@ -1,8 +1,5 @@
-"""Kiểm tra: đọc được key từ .env và gọi được Gemini.
+# Kiểm tra: đọc được key từ .env và gọi được Gemini.
 
-Chạy từ thư mục gốc project:
-    python -m scripts.check_gemini
-"""
 import sys
 
 from google import genai
@@ -10,8 +7,9 @@ from google import genai
 from src.config import GEMINI_API_KEY, GEMINI_MODEL
 
 
+# Kiểm tra đọc được key trong .env và gọi thử Gemini 1 câu
 def main() -> None:
-    # Kiểm tra key TRƯỚC khi gọi API -> lỗi rõ ràng, dễ hiểu
+    # Kiểm tra key TRƯỚC khi gọi API
     if not GEMINI_API_KEY or GEMINI_API_KEY.startswith("dien_key"):
         sys.exit("Chưa có GEMINI_API_KEY. Hãy copy .env.example thành .env và điền key.")
 

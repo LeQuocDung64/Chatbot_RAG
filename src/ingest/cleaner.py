@@ -1,19 +1,7 @@
-"""Bước 1.3: làm sạch các khối văn bản do loader đọc ra.
+# Bước 1.3: làm sạch các khối văn bản do loader đọc ra.
+# KHÔNG đổi chữ nào của luật. Hàm `check_same_words` tự kiểm chứng điều này cho từng khối:
+# bỏ hết khoảng trắng, (text sạch + ghi chú đã tách) phải trùng với (text gốc dạng NFC).
 
-Chạy thử từ thư mục gốc project:
-    python -m src.ingest.cleaner
-
-Cleaner làm 4 việc, và CHỈ 4 việc này:
-1. Bỏ 2 bảng: tiêu đề ("CHÍNH PHỦ / CỘNG HÒA XÃ HỘI...") và chữ ký. Không phải nội dung luật.
-2. Chuẩn hóa Unicode về NFC: cùng chữ "ạ" có thể lưu 2 kiểu (1 ký tự hoặc "a" + dấu chấm);
-   không chuẩn hóa thì tìm kiếm "phạt" có thể không khớp "phạt".
-3. Chuẩn hóa khoảng trắng: NBSP, tab, xuống dòng -> 1 dấu cách; bỏ cách thừa ở 2 đầu.
-4. Tách ghi chú nguồn "(Được ... bởi ... Nghị định số 238/2026/NĐ-CP)" ra metadata `sua_doi`,
-   để text còn lại đúng câu chữ luật (hiển thị cho người dùng dưới câu trả lời).
-
-KHÔNG đổi chữ nào của luật. Hàm `check_same_words` tự kiểm chứng điều này cho từng khối:
-bỏ hết khoảng trắng, (text sạch + ghi chú đã tách) phải trùng với (text gốc dạng NFC).
-"""
 import json
 import re
 import sys
@@ -35,40 +23,42 @@ NOTE_RE = re.compile(
 LOAI = {"sửa đổi, bổ sung": "sua_doi", "bổ sung": "bo_sung", "bãi bỏ": "bai_bo"}
 
 
+# Dữ liệu 1 khối đã làm sạch: chữ sạch + danh sách ghi chú sửa đổi (sua_doi)
 @dataclass
 class CleanBlock:
     index: int                 # giữ index của loader, để truy ngược về khối gốc
-    text: str                  # câu chữ luật đã sạch, KHÔNG còn ghi chú
+    text: str                  # câu chữ luật đã sạch
     source: str
-    sua_doi: list = field(default_factory=list)  # [{"loai": "sua_doi", "can_cu": "khoản 6 Điều 19 ..."}]
+    sua_doi: list = field(default_factory=list) 
 
 
+# Chuẩn hóa chữ: Unicode NFC, NBSP/tab/xuống dòng -> dấu cách, gộp khoảng trắng
 def normalize(text: str) -> str:
-    """Bước 2 + 3: NFC và gộp mọi loại khoảng trắng (NBSP, tab, xuống dòng) thành 1 dấu cách."""
     text = unicodedata.normalize("NFC", text)
     text = text.replace("\xa0", " ")
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Tách ghi chú '(Được sửa đổi... bởi NĐ ...)' ra khỏi chữ, trả về (chữ, danh sách ghi chú)
 def split_notes(text: str) -> tuple[str, list[dict]]:
-    """Bước 4: tách các ghi chú nguồn ra khỏi text."""
     notes = [{"loai": LOAI[m["loai"]], "can_cu": m["can_cu"]} for m in NOTE_RE.finditer(text)]
     return NOTE_RE.sub("", text).strip(), notes
 
 
+# Bỏ hết khoảng trắng để so sánh chữ, không quan tâm dấu cách
 def squash(text: str) -> str:
-    """Bỏ hết khoảng trắng, dùng để so sánh 'cùng chữ' bất kể cách xuống dòng/cách."""
     return re.sub(r"\s+", "", unicodedata.normalize("NFC", text))
 
 
+# Kiểm chứng làm sạch không đổi chữ nào: chữ gốc = chữ sạch + ghi chú (bỏ khoảng trắng)
 def check_same_words(raw: str, text: str, notes: list[dict]) -> bool:
-    """Chứng minh cleaner không đổi chữ: ghép lại text sạch + ghi chú phải ra đúng text gốc."""
     rebuilt = "".join(f"(Được {k} bởi {n['can_cu']})"
                       for n in notes
                       for k, v in LOAI.items() if v == n["loai"])
     return squash(text + rebuilt) == squash(raw)
 
 
+# Bỏ ghi chú trùng lặp, giữ nguyên thứ tự
 def unique(notes: list[dict]) -> list[dict]:
     """Bỏ ghi chú trùng (1 điểm bị cùng 1 khoản sửa 2 chỗ), giữ thứ tự."""
     seen, out = set(), []
@@ -80,12 +70,12 @@ def unique(notes: list[dict]) -> list[dict]:
     return out
 
 
+# Làm sạch toàn bộ khối: bỏ bảng, chuẩn hóa, tách ghi chú, kiểm chứng; trả về (khối sạch, thống kê)
 def clean_blocks(blocks: list[Block]) -> tuple[list[CleanBlock], dict]:
-    """Làm sạch tất cả khối. Khối nào bị đổi chữ thì ghi index vào stats["đổi chữ"]."""
     out, stats = [], {"bảng bị bỏ": 0, "khối đổi sang NFC": 0, "khối có NBSP/tab/xuống dòng": 0,
                       "khối có ghi chú": 0, "ghi chú đã tách": 0, "đổi chữ": []}
     for b in blocks:
-        if b.kind == "table":          # Bước 1
+        if b.kind == "table":        
             stats["bảng bị bỏ"] += 1
             continue
         stats["khối đổi sang NFC"] += unicodedata.normalize("NFC", b.text) != b.text
@@ -101,6 +91,7 @@ def clean_blocks(blocks: list[Block]) -> tuple[list[CleanBlock], dict]:
     return out, stats
 
 
+# Chạy bước 1.3: làm sạch, in thống kê, lưu data/processed/02_cleaned.jsonl
 def main() -> None:
     raw = load_docx()
     cleaned, stats = clean_blocks(raw)

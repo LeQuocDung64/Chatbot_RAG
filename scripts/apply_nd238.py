@@ -1,23 +1,8 @@
-"""Áp dụng sửa đổi của NĐ 238/2026 (Điều 1 -> 19) vào file hợp nhất NĐ 168/2024.
+# Áp dụng sửa đổi của NĐ 238/2026 (Điều 1 -> 19) vào file hợp nhất NĐ 168/2024.
+# Mỗi chỉ dẫn sửa đổi trong NĐ 238 được viết thành 1 dòng `Op` (vị trí đích + thao tác).
+# Nội dung mới được LẤY TỪ FILE NĐ 238 theo chỉ số đoạn, không gõ lại -> không sai chính tả.
+# Mỗi thao tác đều tự kiểm tra: đúng nhãn (điểm i thay bằng điểm i...), đúng vị trí, rồi in báo cáo.
 
-- Điều 1-18: thay / bổ sung nguyên điểm, khoản, Điều      -> danh sách OPS
-- Điều 19 khoản 1-16: bổ sung / thay thế / bỏ CỤM TỪ      -> danh sách PHRASE_OPS
-- Điều 19 khoản 17: bãi bỏ điểm d, đ, e, g khoản 17 Điều 32 -> REPEALS
-
-Chạy từ thư mục gốc project:
-    python -m scripts.apply_nd238                     # sửa trực tiếp data/raw/hop-nhat-nd-168.docx
-    python -m scripts.apply_nd238 --out duong/dan.docx # chạy thử, ghi ra file khác
-
-Làm lại từ đầu (ví dụ khi sửa danh sách OPS bên dưới):
-    python -m scripts.merge_nd168 --force
-    python -m scripts.apply_nd238
-
-Ý tưởng:
-- Mỗi chỉ dẫn sửa đổi trong NĐ 238 được viết thành 1 dòng `Op` (vị trí đích + thao tác).
-  Viết tay danh sách này (41 dòng) dễ soát hơn nhiều so với viết parser hiểu câu chữ pháp lý.
-- Nội dung mới được LẤY TỪ FILE NĐ 238 theo chỉ số đoạn, không gõ lại -> không sai chính tả.
-- Mỗi thao tác đều tự kiểm tra: đúng nhãn (điểm i thay bằng điểm i...), đúng vị trí, rồi in báo cáo.
-"""
 import argparse
 import copy
 import re
@@ -37,14 +22,15 @@ TARGET = RAW_DIR / "hop-nhat-nd-168.docx"
 NOTE_MARK = "Nghị định số 238/2026/NĐ-CP"
 
 
+# NĐ 238 Điều 1-18: thay / chèn nguyên đoạn tại Điều/khoản/điểm đích
 @dataclass
 class Op:
-    src: str                  # vị trí chỉ dẫn trong NĐ 238 (dùng để ghi chú nguồn)
+    src: str 
     action: str               # replace | insert_after | insert_before | replace_para2
-    dieu: int                 # Điều đích trong NĐ 168
-    khoan: str | None         # khoản đích (None = cả Điều)
-    diem: tuple = ()          # điểm đích, có thể nhiều điểm liền nhau; () = cả khoản
-    content: tuple = (0, 0)   # (đoạn đầu, đoạn cuối) của nội dung mới trong NĐ 238
+    dieu: int
+    khoan: str | None
+    diem: tuple = ()
+    content: tuple = (0, 0)
     new: str | None = None    # nhãn của phần được BỔ SUNG (để kiểm tra), ví dụ "8a", "n"
 
 
@@ -94,13 +80,13 @@ OPS = [
 ]
 
 
+#  Điều 19 (thêm sau/trước, thay, bỏ) tại các vị trí chỉ định
 @dataclass
 class PhraseOp:
-    """1 chỉ dẫn sửa CỤM TỪ của Điều 19, áp dụng tại đúng các vị trí `where`.
-
-    kind: after (bổ sung vào sau) | before (bổ sung vào trước) | replace (thay thế) | delete (bỏ)
-    where: danh sách (Điều, khoản, điểm); khoản/điểm = None nghĩa là cả Điều/cả khoản.
-    """
+    # 1 chỉ dẫn sửa CỤM TỪ của Điều 19, áp dụng tại đúng các vị trí `where`.
+    # kind: after (bổ sung vào sau) | before (bổ sung vào trước) | replace (thay thế) | delete (bỏ)
+    # where: danh sách (Điều, khoản, điểm); khoản/điểm = None nghĩa là cả Điều/cả khoản.
+    
     src: str
     kind: str
     phrase: str
@@ -183,27 +169,27 @@ LEVEL = {1: "dieu", 2: "khoan", 3: "diem"}
 END_OF_DIEU = re.compile(r"^(Điều\s+\d+\.|Chương\s+[IVXLC]+|Mục\s+\d)")
 QUOTES = "\"“”"
 
-
+# Đọc nhãn đầu đoạn: điểm 'b)' hay khoản '8a.'
 def label(text: str):
-    """'b) Điều khiển...' -> ('diem', 'b'); '8a. Phạt...' -> ('khoan', '8a'); không có -> None."""
     m = LABEL_RE.match(text)
     if not m:
         return None
     level = next(i for i in (1, 2, 3) if m.group(i))
     return LEVEL[level], m.group(level)
 
-
+# Bỏ dấu ngoặc kép bao quanh nội dung mới trích từ NĐ 238
 def clean_quoted(text: str) -> str:
-    """Bỏ dấu ngoặc kép bao nội dung mới: '"i) ... ;".' -> 'i) ... ;'."""
     text = text.strip().lstrip(QUOTES)
     return re.sub(r"[\"”]\.?$", "", text).strip()
 
 
 # ---------------------------------------------------------------- tìm vị trí trong NĐ 168
+# Lấy các đoạn không rỗng của văn bản
 def nonempty(doc):
     return [p for p in doc.paragraphs if p.text.strip()]
 
 
+# Tìm vị trí [đầu, cuối) của 1 Điều
 def span_dieu(paras, dieu):
     start = next(i for i, p in enumerate(paras) if re.match(rf"^Điều\s+{dieu}\.", p.text.strip()))
     end = next((i for i in range(start + 1, len(paras)) if END_OF_DIEU.match(paras[i].text.strip())),
@@ -211,8 +197,8 @@ def span_dieu(paras, dieu):
     return start, end
 
 
+# Tìm vị trí [đầu, cuối) của 1 khoản/điểm trong phạm vi cho trước
 def span_child(paras, lo, hi, level, name):
-    """Tìm khoản/điểm `name` trong [lo, hi); kết thúc ở nhãn cùng cấp hoặc cao hơn kế tiếp."""
     higher = {"khoan": ("dieu", "khoan"), "diem": ("dieu", "khoan", "diem")}[level]
     start = None
     for i in range(lo, hi):
@@ -230,8 +216,8 @@ def span_child(paras, lo, hi, level, name):
     return start, hi
 
 
+# Tìm vị trí [đầu, cuối) của Điều / khoản / (các) điểm
 def span_at(paras, dieu: int, khoan: str | None, diem: tuple = ()):
-    """Vị trí [đầu, cuối) của Điều / khoản / (các) điểm trong danh sách đoạn."""
     lo, hi = span_dieu(paras, dieu)
     if khoan is None:
         return lo, hi
@@ -243,13 +229,14 @@ def span_at(paras, dieu: int, khoan: str | None, diem: tuple = ()):
     return first, last
 
 
+# Tìm vị trí đích của 1 thao tác Op
 def find_span(paras, op: Op):
     return span_at(paras, op.dieu, op.khoan, op.diem)
 
 
 # ---------------------------------------------------------------- tạo / xóa đoạn
+# Tạo đoạn Word mới cùng định dạng với đoạn mẫu, chỉ chứa chữ cho trước
 def make_paragraph(template, text: str):
-    """Tạo đoạn mới cùng định dạng với `template`, chỉ chứa `text` (không đánh số tự động)."""
     el = copy.deepcopy(template._p)
     first_run = el.find(qn("w:r"))
     for child in list(el):
@@ -268,13 +255,14 @@ def make_paragraph(template, text: str):
     return el
 
 
+# Tạo ghi chú nguồn '(Được sửa đổi, bổ sung bởi ... NĐ 238)' cho thao tác
 def note_for(op: Op) -> str:
     verb = "Được bổ sung" if op.action.startswith("insert") else "Được sửa đổi, bổ sung"
     return f" ({verb} bởi {op.src} {NOTE_MARK})"
 
 
+# Lấy nội dung mới từ NĐ 238 và gắn ghi chú nguồn
 def new_texts(src_paras, op: Op) -> list[str]:
-    """Lấy nội dung mới từ NĐ 238 và gắn ghi chú nguồn vào các đoạn cùng cấp với đoạn đầu."""
     a, b = op.content
     texts = [clean_quoted(src_paras[i]) for i in range(a, b + 1)]
     top = label(texts[0])
@@ -283,6 +271,7 @@ def new_texts(src_paras, op: Op) -> list[str]:
 
 
 # ---------------------------------------------------------------- áp dụng 1 thao tác
+# Áp dụng 1 thao tác Op (thay / chèn đoạn) vào văn bản, trả về báo cáo
 def apply(doc, src_paras, op: Op) -> str:
     paras = nonempty(doc)
     start, end = find_span(paras, op)
@@ -336,35 +325,36 @@ def apply(doc, src_paras, op: Op) -> str:
 NOTE_RE = re.compile(r"\s\(Được [^()]*" + re.escape(NOTE_MARK) + r"\)")
 
 
+# Tách ghi chú nguồn NĐ 238 khỏi chữ của đoạn
 def split_notes(text: str) -> tuple[str, str]:
     return NOTE_RE.sub("", text), "".join(NOTE_RE.findall(text))
 
 
+# Tạo regex khớp cụm từ (khoảng trắng linh hoạt, không phân biệt hoa thường)
 def phrase_regex(phrase: str):
-    """Khớp cụm từ với khoảng trắng linh hoạt (dấu cách, NBSP, 2 dấu cách) và không phân biệt hoa thường."""
     return re.compile(r"\s+".join(re.escape(w) for w in phrase.split()), re.IGNORECASE)
 
 
+# Ghi đè chữ của 1 đoạn, giữ định dạng
 def set_text(p, text: str) -> None:
-    """Ghi đè chữ của đoạn, giữ định dạng của run đầu tiên."""
     p._p.addprevious(make_paragraph(p, text))
     p._p.getparent().remove(p._p)
 
 
+# Gộp dấu cách thừa sau khi bỏ cụm từ (không thêm/bớt chữ, dấu câu)
 def tidy(text: str) -> str:
-    """Dọn sau khi bỏ cụm từ: gộp dấu cách thừa, bỏ dấu cách trước dấu câu."""
     text = re.sub(r"[  ]{2,}", " ", text)
     return re.sub(r"\s+([,;.])", r"\1", text)
 
 
+# Áp dụng 1 chỉ dẫn sửa cụm từ lên 1 đoạn, đúng câu chữ NĐ 238
 def transform(body: str, op: "PhraseOp") -> str:
-    """Áp dụng 1 chỉ dẫn sửa cụm từ lên 1 đoạn, ĐÚNG CÂU CHỮ của NĐ 238.
-
-    Nguyên tắc: không thêm / xóa / sửa chữ nào ngoài chỉ dẫn. Chỉ được phép:
-    - thêm 1 dấu cách để ghép cụm từ bổ sung (không đổi nghĩa);
-    - gộp dấu cách thừa sau khi bỏ cụm từ (không đổi nghĩa).
-    Không tự ý bỏ dấu ';' ',' còn lại sau khi bỏ cụm từ, dù câu đọc hơi lạ.
-    """
+    # Áp dụng 1 chỉ dẫn sửa cụm từ lên 1 đoạn, ĐÚNG CÂU CHỮ của NĐ 238.
+    # Nguyên tắc: không thêm / xóa / sửa chữ nào ngoài chỉ dẫn. Chỉ được phép:
+    # - thêm 1 dấu cách để ghép cụm từ bổ sung (không đổi nghĩa);
+    # - gộp dấu cách thừa sau khi bỏ cụm từ (không đổi nghĩa).
+    # Không tự ý bỏ dấu ';' ',' còn lại sau khi bỏ cụm từ.
+    
     rx = phrase_regex(op.phrase)
     if op.kind == "after":
         sep = "" if op.text[0] in ",;." else " "
@@ -378,11 +368,13 @@ def transform(body: str, op: "PhraseOp") -> str:
     raise ValueError(f"loại lạ: {op.kind}")
 
 
+# Ghép tên vị trí: 'điểm a khoản 2 Điều 6'
 def loc_name(dieu, khoan, diem) -> str:
     return " ".join(([f"điểm {diem}"] if diem else []) + ([f"khoản {khoan}"] if khoan else [])
                     + [f"Điều {dieu}"])
 
 
+# Áp dụng 1 chỉ dẫn sửa cụm từ tại mọi vị trí (kiểm tra hết trước rồi mới sửa)
 def apply_phrase(doc, op: PhraseOp) -> list[str]:
     rx = phrase_regex(op.phrase)
     note = f" (Được sửa đổi, bổ sung bởi {op.src} {NOTE_MARK})"
@@ -413,13 +405,13 @@ def apply_phrase(doc, op: PhraseOp) -> list[str]:
         for p, body, notes, _ in found:
             new = transform(body, op)
             set_text(p, new + notes + note)
-            # Đoạn trích ngắn quanh chỗ sửa để soát bằng mắt
             pos = max(new.lower().find(op.text[:20].lower()), 0) if op.text else 0
             snippet = new[max(0, pos - 40):pos + 60].replace("\n", " ")
             report.append(f"{where:<24} {total} chỗ | …{snippet}…")
     return report
 
 
+# Bãi bỏ các điểm: chỉ giữ nhãn 'd)' kèm ghi chú bãi bỏ
 def apply_repeal(doc, src: str, dieu: int, khoan: str, diems: tuple) -> list[str]:
     report = []
     for d in diems:
@@ -433,12 +425,14 @@ def apply_repeal(doc, src: str, dieu: int, khoan: str, diems: tuple) -> list[str
     return report
 
 
+# Tên vị trí đích của thao tác Op để in báo cáo
 def target_name(op: Op) -> str:
     parts = [f"điểm {','.join(op.diem)}"] if op.diem else []
     parts += [f"khoản {op.khoan}"] if op.khoan else []
     return " ".join(parts + [f"Điều {op.dieu}"])
 
 
+# Chạy bước 1.1c-d: áp dụng toàn bộ NĐ 238 vào file hợp nhất, kiểm tra, lưu
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", help="ghi ra file khác thay vì sửa trực tiếp (để chạy thử)")

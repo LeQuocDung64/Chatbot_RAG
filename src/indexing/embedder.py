@@ -1,16 +1,4 @@
-"""Bước 1.5: biến văn bản thành vector bằng bge-m3 (chạy trên CPU của máy).
-
-Chạy thử từ thư mục gốc project (lần đầu tải model ~2,3 GB về thư mục cache của Hugging Face):
-    python -m src.indexing.embedder
-
-Embedding là gì: mô hình đọc 1 đoạn văn, trả về 1 vector 1024 số. Hai đoạn cùng nghĩa
--> 2 vector gần nhau. Đo "gần" bằng cosine similarity (1 = giống hệt, ~0 = không liên quan).
-Vì vector đã được chuẩn hóa (độ dài = 1) nên cosine = tích vô hướng, tính rất nhanh.
-
-Vì sao bge-m3: hiểu tiếng Việt tốt, đọc được văn bản dài (8192 token) nên chunk 1000 ký tự
-không bị cắt cụt, chạy miễn phí không giới hạn, và có đầu ra sparse dùng cho hybrid ở giai đoạn 6.
-bge-m3 KHÔNG cần thêm tiền tố "query:" / "passage:" như họ e5.
-"""
+# Bước 1.5: biến văn bản thành vector bằng bge-m3 (chạy trên CPU của máy).
 import time
 from functools import lru_cache
 
@@ -18,39 +6,37 @@ import numpy as np
 
 from src.config import EMBEDDING_MODEL
 
-# Chunk dài nhất ~1000 ký tự tiếng Việt, khoảng 300-450 token -> 512 là đủ, nhanh hơn để 8192.
-# Nếu sau này chunk dài hơn (giai đoạn 6: chunk theo Điều), tăng số này lên.
+# Chunk dài nhất ~1000 ký tự tiếng Việt, khoảng 300-450 token -> khoảng 512 là đủ, nhanh hơn để 8192.
 MAX_SEQ_LENGTH = 512
 BATCH_SIZE = 8         # số đoạn embed cùng lúc; CPU thì nhỏ cho đỡ tốn RAM
 
-
+# Nạp model bge-m3
 @lru_cache(maxsize=1)
 def get_model():
-    """Nạp model 1 lần duy nhất (mất vài giây đến vài chục giây), các lần sau dùng lại."""
     from sentence_transformers import SentenceTransformer   # import chậm, nên để trong hàm
     model = SentenceTransformer(EMBEDDING_MODEL, device="cpu")
     model.max_seq_length = MAX_SEQ_LENGTH
     return model
 
-
+# Biến danh sách đoạn văn thành vector 1024 chiều đã chuẩn hóa
 def embed_documents(texts: list[str], show_progress: bool = True) -> np.ndarray:
-    """Embed danh sách chunk. Trả về mảng (số đoạn, 1024), mỗi hàng đã chuẩn hóa độ dài = 1."""
     return get_model().encode(texts, batch_size=BATCH_SIZE, normalize_embeddings=True,
                               show_progress_bar=show_progress, convert_to_numpy=True)
 
 
+# Biến 1 câu hỏi thành 1 vector
 def embed_query(text: str) -> np.ndarray:
-    """Embed 1 câu hỏi. Trả về vector (1024,)."""
     return embed_documents([text], show_progress=False)[0]
 
 
+# Đếm số token của đoạn văn (để biết có bị cắt cụt không)
 def count_tokens(text: str) -> int:
-    """Số token của đoạn văn theo tokenizer của model (để kiểm tra có bị cắt cụt không)."""
     return len(get_model().tokenizer(text, add_special_tokens=True)["input_ids"])
 
 
+# bước 1.5: đo tốc độ, số token, thử tìm kiếm 5 câu hỏi mẫu
 def main() -> None:
-    """Kiểm tra model: tốc độ, độ dài token, và thử tìm kiếm vài câu hỏi trên 325 chunk."""
+    # Thử tìm kiếm vài câu hỏi / 325 chunk.
     import json
     from src.config import PROCESSED_DIR
 
@@ -85,7 +71,7 @@ def main() -> None:
         t0 = time.perf_counter()
         qv = embed_query(q)
         ms = (time.perf_counter() - t0) * 1000
-        scores = vecs @ qv                         # cosine vì đã chuẩn hóa
+        scores = vecs @ qv
         top = np.argsort(-scores)[:3]
         print(f"\n  ? {q}  ({ms:.0f} ms)")
         for i in top:

@@ -1,22 +1,6 @@
-"""Bước 1.4: cắt văn bản luật thành chunk THEO SỐ KÝ TỰ (cách A, làm mốc so sánh cho giai đoạn 6).
-
-Chạy thử từ thư mục gốc project:
-    python -m src.ingest.chunker
-
-Luồng: loader -> cleaner -> structure (gắn nhãn Điều/khoản/điểm) -> chunker
-(chạy lại từ file Word mỗi lần, không đọc file .jsonl cũ, nên không bao giờ dùng nhầm dữ liệu cũ).
-
-Cơ chế:
-1. Nối tất cả khối thành 1 chuỗi dài, mỗi khối 1 dòng ("\\n"), nhớ vị trí bắt đầu của từng khối.
-2. RecursiveCharacterTextSplitter (LangChain) cắt chuỗi thành các mẩu <= CHUNK_SIZE ký tự:
-   ưu tiên cắt ở chỗ xuống dòng (ranh giới khối), không được thì ở dấu cách, cuối cùng mới cắt giữa từ.
-   Mẩu sau lặp lại ~CHUNK_OVERLAP ký tự cuối của mẩu trước, để câu bị cắt vẫn còn ngữ cảnh.
-3. Từ vị trí của chunk (start_index) tìm lại các khối nằm trong nó -> gom metadata:
-   các Điều liên quan, từ vị trí nào đến vị trí nào, nguồn sửa đổi.
-
-Điểm bị bãi bỏ (text chỉ còn "d)"): thêm "[đã bãi bỏ]" lấy từ metadata, để Gemini không hiểu nhầm
-là điểm rỗng. Đây là trạng thái pháp lý đúng theo khoản 17 Điều 19 NĐ 238, không phải câu chữ mới.
-"""
+# Bước 1.4: cắt văn bản luật thành chunk THEO SỐ KÝ TỰ.
+# Luồng: loader -> cleaner -> structure (gắn nhãn Điều/khoản/điểm) -> chunker
+# (chạy lại từ file Word mỗi lần, không đọc file .jsonl cũ, nên không bao giờ dùng nhầm dữ liệu cũ).
 import bisect
 import json
 import sys
@@ -34,14 +18,15 @@ CHUNK_OVERLAP = 150    # ký tự lặp lại giữa 2 chunk liền nhau
 REPEALED_MARK = " [đã bãi bỏ]"
 
 
+# Dữ liệu 1 chunk: chữ + metadata (Điều, vị trí từ/đến, nguồn sửa đổi...) để trích dẫn
 @dataclass
 class Chunk:
     chunk_id: str
     text: str
     source: str
-    dieu: list                 # các Điều có mặt trong chunk, ví dụ [6] hoặc [6, 7]
-    tieu_de_dieu: dict         # {"6": "Xử phạt người điều khiển xe ô tô..."}
-    tu: str                    # vị trí khối đầu, ví dụ "điểm a khoản 2 Điều 6"
+    dieu: list                 # các Điều có mặt trong chunk
+    tieu_de_dieu: dict
+    tu: str                    # vị trí khối đầu
     den: str                   # vị trí khối cuối
     chuong: str | None
     sua_doi: list = field(default_factory=list)   # [{"vi_tri", "loai", "can_cu"}]
@@ -50,14 +35,15 @@ class Chunk:
     so_ky_tu: int = 0
 
 
+# Chữ của 1 khối khi ghép vào chunk (điểm bị bãi bỏ thêm '[đã bãi bỏ]')
 def block_line(b: TaggedBlock) -> str:
     if any(n["loai"] == "bai_bo" for n in b.sua_doi):
         return b.text + REPEALED_MARK
     return b.text
 
 
+# Nối mọi khối thành 1 chuỗi dài, nhớ vị trí bắt đầu của từng khối
 def build_text(blocks: list[TaggedBlock]) -> tuple[str, list[int]]:
-    """Nối các khối thành 1 chuỗi, trả về chuỗi và vị trí bắt đầu của từng khối."""
     starts, pos, lines = [], 0, []
     for b in blocks:
         line = block_line(b)
@@ -67,6 +53,7 @@ def build_text(blocks: list[TaggedBlock]) -> tuple[str, list[int]]:
     return "\n".join(lines), starts
 
 
+# Cắt chuỗi thành chunk theo số ký tự (LangChain) rồi gom metadata từ các khối bên trong
 def make_chunks(blocks: list[TaggedBlock], size=CHUNK_SIZE, overlap=CHUNK_OVERLAP) -> list[Chunk]:
     full, starts = build_text(blocks)
     splitter = RecursiveCharacterTextSplitter(
@@ -103,8 +90,8 @@ def make_chunks(blocks: list[TaggedBlock], size=CHUNK_SIZE, overlap=CHUNK_OVERLA
     return chunks
 
 
+# Kiểm tra chunk: không quá dài, không đổi chữ, mọi ký tự đều nằm trong ít nhất 1 chunk
 def check(chunks: list[Chunk], blocks: list[TaggedBlock], size: int) -> list[str]:
-    """Kiểm tra: không chunk nào quá dài, mọi ký tự của văn bản đều nằm trong ít nhất 1 chunk."""
     problems = []
     full, _ = build_text(blocks)
     too_long = [c.chunk_id for c in chunks if c.so_ky_tu > size]
@@ -126,6 +113,7 @@ def check(chunks: list[Chunk], blocks: list[TaggedBlock], size: int) -> list[str
     return problems
 
 
+# Chạy bước 1.4: loader -> cleaner -> structure -> chunker, kiểm tra, lưu 03_chunks.jsonl
 def main() -> None:
     cleaned, _ = clean_blocks(load_docx())
     blocks = tag_blocks(cleaned)
@@ -152,7 +140,7 @@ def main() -> None:
     for p in problems:
         print("  !", p)
 
-    # Ví dụ cho câu hỏi mẫu của project: "Xe máy không đội mũ bảo hiểm phạt bao nhiêu?"
+    # Ví dụ cho câu hỏi mẫu của project
     print("\nChunk chứa 'không đội mũ bảo hiểm':")
     for c in chunks:
         if "không đội “mũ bảo hiểm" in c.text or "không đội mũ bảo hiểm" in c.text:

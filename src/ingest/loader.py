@@ -1,18 +1,4 @@
-"""Bước 1.2: đọc file .docx luật ra danh sách khối văn bản (đoạn / bảng) theo đúng thứ tự.
-
-Chạy thử từ thư mục gốc project:
-    python -m src.ingest.loader
-
-Nguyên tắc:
-- Loader CHỈ ĐỌC, không sửa chữ nào (kể cả NBSP, khoảng trắng thừa, dạng Unicode).
-  Việc chuẩn hóa là của bước 1.3 (cleaner), để mỗi bước làm đúng 1 việc, lỗi dễ truy.
-- Giữ nguyên thứ tự xuất hiện trong file. Bảng (tiêu đề "CHÍNH PHỦ / CỘNG HÒA...", chữ ký)
-  vẫn được đọc nhưng đánh dấu kind="table" để cleaner quyết định bỏ hay giữ.
-- Đoạn rỗng bị bỏ qua vì không mang nội dung.
-
-Vì sao không dùng PDF: PDF trên vanban.chinhphu.vn là bản scan (không có lớp chữ),
-còn bản Word của Công báo là văn bản gốc, đọc ra chữ chính xác 100%, không cần OCR.
-"""
+# Bước 1.2: đọc file .docx luật ra danh sách khối văn bản (đoạn / bảng) theo đúng thứ tự.
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -27,21 +13,17 @@ SOURCE_DOCX = RAW_DIR / "hop-nhat-nd-168.docx"
 SOURCE_NAME = "Nghị định 168/2024/NĐ-CP (hợp nhất sửa đổi của Nghị định 238/2026/NĐ-CP)"
 
 
+# Dữ liệu 1 khối đọc từ Word: số thứ tự, loại (đoạn/bảng), chữ gốc, tên văn bản
 @dataclass
 class Block:
-    """1 khối văn bản đọc từ file Word."""
     index: int    # thứ tự trong file (0, 1, 2...), dùng để truy ngược khi có lỗi
     kind: str     # "para" (đoạn văn) hoặc "table" (bảng)
     text: str     # chữ GỐC, chưa làm sạch
     source: str   # tên văn bản, sau này dùng để trích dẫn
 
 
+# Lấy chữ của 1 đoạn Word, chỉ đọc trong các run <w:r> (tab, xuống dòng giữ nguyên)
 def paragraph_text(p_el) -> str:
-    """Lấy chữ của 1 đoạn: ghép các <w:t>, đổi <w:tab> thành tab, <w:br> thành xuống dòng.
-
-    CHỈ đọc bên trong các run <w:r>. Trong <w:pPr> cũng có thẻ <w:tab>, nhưng đó là
-    khai báo VỊ TRÍ điểm dừng tab (như thước kẻ của Word), không phải ký tự tab trong chữ.
-    """
     parts = []
     for run in p_el.iter(qn("w:r")):          # iter() đi cả vào <w:hyperlink> chứa run
         for el in run.iterchildren():
@@ -54,8 +36,8 @@ def paragraph_text(p_el) -> str:
     return "".join(parts)
 
 
+# Lấy chữ của 1 bảng Word: các ô nối bằng ' | ', mỗi hàng 1 dòng
 def table_text(tbl_el) -> str:
-    """Lấy chữ của 1 bảng: mỗi hàng 1 dòng, các ô cách nhau bởi ' | '."""
     rows = []
     for tr in tbl_el.iter(qn("w:tr")):
         cells = []
@@ -66,8 +48,8 @@ def table_text(tbl_el) -> str:
     return "\n".join(rows)
 
 
+# Đọc file .docx thành danh sách khối (đoạn/bảng) đúng thứ tự, bỏ khối rỗng, không sửa chữ
 def load_docx(path: Path = SOURCE_DOCX, source: str = SOURCE_NAME) -> list[Block]:
-    """Đọc file .docx, trả về danh sách Block theo đúng thứ tự trong file."""
     if not path.exists():
         raise FileNotFoundError(
             f"Không thấy {path}. Tạo lại bằng: python -m scripts.merge_nd168 --force "
@@ -89,14 +71,15 @@ def load_docx(path: Path = SOURCE_DOCX, source: str = SOURCE_NAME) -> list[Block
     return blocks
 
 
+# Ghi danh sách khối ra file .jsonl (mỗi dòng 1 khối dạng JSON)
 def save_jsonl(blocks: list[Block], path: Path) -> None:
-    """Lưu ra .jsonl (mỗi dòng 1 JSON) để mở bằng VS Code xem bằng mắt."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         for b in blocks:
             f.write(json.dumps(asdict(b), ensure_ascii=False) + "\n")
 
 
+# Chạy bước 1.2: đọc file luật, in thống kê, lưu data/processed/01_loaded.jsonl
 def main() -> None:
     blocks = load_docx()
     out = PROCESSED_DIR / "01_loaded.jsonl"

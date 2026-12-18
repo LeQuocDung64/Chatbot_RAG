@@ -1,13 +1,5 @@
-"""Ghép 2 phần NĐ 168/2024 (Công báo số 75+76 và số 77+78) thành 1 file Word.
+# Ghép 2 phần NĐ 168/2024 (Công báo số 75+76 và số 77+78) thành 1 file Word.
 
-Chạy từ thư mục gốc project:
-    python -m scripts.merge_nd168            # tạo data/raw/hop-nhat-nd-168.docx
-    python -m scripts.merge_nd168 --force    # ghi đè (MẤT các sửa tay trong file hợp nhất!)
-
-Vì sao dùng script thay vì copy-paste trong Word?
-- Làm lại được y hệt bất cứ lúc nào (reproducible).
-- Tự kiểm tra kết quả: đủ Điều 1 -> 55, không còn dòng rác của Công báo.
-"""
 import argparse
 import copy
 import io
@@ -34,22 +26,23 @@ JUNK_PATTERNS = [
 ]
 
 
+# Lấy toàn bộ chữ trong 1 khối Word (đoạn hoặc bảng)
 def block_text(el) -> str:
-    """Lấy toàn bộ chữ trong 1 khối (đoạn văn hoặc bảng) của file Word."""
     return "".join(t.text or "" for t in el.iter(qn("w:t"))).strip()
 
 
+# Lấy các khối nội dung trong thân văn bản (bỏ phần cài đặt trang)
 def body_blocks(doc) -> list:
-    """Các khối nội dung trong thân văn bản (bỏ qua sectPr = cài đặt trang)."""
     return [el for el in doc.element.body.iterchildren() if el.tag != qn("w:sectPr")]
 
 
+# Kiểm tra 1 dòng có phải dòng rác của Công báo không (nhãn, số trang, 'Xem tiếp')
 def is_junk(text: str) -> bool:
     return any(re.match(p, text) for p in JUNK_PATTERNS)
 
 
+# Phần 1: bỏ nhãn Công báo ở đầu và dòng '(Xem tiếp ...)' ở cuối
 def clean_part1(doc) -> list[str]:
-    """Phần 1: bỏ nhãn Công báo ở đầu và dòng '(Xem tiếp ...)' ở cuối."""
     removed = []
     blocks = body_blocks(doc)
 
@@ -71,8 +64,8 @@ def clean_part1(doc) -> list[str]:
     return [t for t in removed if t]
 
 
+# Phần 2: bỏ phần đầu lặp lại, trả về các khối nội dung cần nối
 def content_of_part2(doc) -> tuple[list, list[str]]:
-    """Phần 2: bỏ phần đầu (nhãn Công báo, tên văn bản lặp lại, '(Tiếp theo ...)')."""
     blocks = body_blocks(doc)
     start = None
     for i, el in enumerate(blocks[:20]):  # dòng '(Tiếp theo ...)' phải nằm ngay đầu
@@ -89,13 +82,8 @@ def content_of_part2(doc) -> tuple[list, list[str]]:
     return blocks[start:], removed
 
 
+# Xóa hình vẽ trang trí trong khối copy từ file khác (tránh lỗi tham chiếu ảnh) (RAG chỉ cần chữ)
 def strip_drawings(el) -> int:
-    """Xóa hình vẽ (đường kẻ trang trí) trong khối copy từ file khác.
-
-    Hình trong Word tham chiếu tới file ảnh qua 'relationship id' riêng của từng file.
-    Copy sang file khác mà giữ nguyên id thì file kết quả bị hỏng, nên bỏ đi
-    (với RAG ta chỉ cần chữ).
-    """
     count = 0
     for tag in ("w:drawing", "w:pict"):
         for d in list(el.iter(qn(tag))):
@@ -104,23 +92,19 @@ def strip_drawings(el) -> int:
     return count
 
 
+# Kiểm tra đoạn có dùng đánh số tự động của Word không
 def is_auto_numbered(p) -> bool:
-    """Đoạn dùng đánh số tự động của Word: số chỉ hiện trên màn hình, KHÔNG có trong text."""
     return p._p.pPr is not None and p._p.pPr.find(qn("w:numPr")) is not None
 
 
+# Đọc số khoản gõ tay ở đầu đoạn ('3. Phạt...' -> 3)
 def literal_khoan(text: str) -> int | None:
-    """'3. Phạt tiền ...' -> 3. Không tính khoản bổ sung kiểu '8a.' (không làm lệch thứ tự)."""
     m = re.match(r"^(\d+)\.\s", text)
     return int(m.group(1)) if m else None
 
 
+# Đổi khoản đánh số tự động thành số gõ tay (suy ra từ khoản trước + 1)
 def fix_auto_numbering(doc) -> list[str]:
-    """Đổi khoản đánh số tự động thành số gõ tay, ví dụ khoản 1 Điều 46.
-
-    Suy ra số khoản từ ngữ cảnh: khoản trước đó trong cùng Điều + 1.
-    Chỉ sửa khi khoản gõ tay ngay sau xác nhận đúng thứ tự, ngược lại báo để xem tay.
-    """
     paras = [p for p in doc.paragraphs if p.text.strip()]
     fixed, dieu, last_k = [], None, 0
     for i, p in enumerate(paras):
@@ -156,8 +140,8 @@ def fix_auto_numbering(doc) -> list[str]:
     return fixed
 
 
+# Kiểm tra file kết quả: đủ Điều 1-55 theo thứ tự, không rác, không số tự động, khoản liên tục
 def verify(path) -> bool:
-    """Kiểm tra file kết quả: đủ Điều 1 -> 55 theo thứ tự, không còn dòng rác."""
     doc = Document(path)
     auto = [p.text.strip()[:60] for p in doc.paragraphs if p.text.strip() and is_auto_numbered(p)]
     paras = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
@@ -166,7 +150,6 @@ def verify(path) -> bool:
     junk = [p for p in paras if is_junk(p)]
     ok_dieu = dieu == list(range(1, EXPECTED_LAST_DIEU + 1))
 
-    # Khoản trong mỗi Điều phải liên tục 1, 2, 3... (bỏ qua đoạn trích trong ngoặc kép)
     gaps, cur, last_k = [], None, 0
     for p in paras:
         if m := re.match(r"^Điều\s+(\d+)\.", p):
@@ -196,12 +179,9 @@ def verify(path) -> bool:
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
 
+# Lưu .docx giống nhau từng byte mỗi lần chạy (giờ cố định trong file zip)
 def save_stable(doc, path) -> None:
-    """Lưu .docx sao cho chạy lại nhiều lần ra file GIỐNG NHAU TỪNG BYTE.
-
-    doc.save() ghi giờ hiện tại vào từng mục của file zip -> nội dung y hệt nhưng git vẫn báo
-    "đã sửa". Ở đây ghi ra bộ nhớ, rồi đóng gói lại zip với một mốc giờ cố định.
-    """
+    # Ghi ra bộ nhớ, rồi đóng gói lại zip với một mốc giờ cố định (FIXED_TIME).
     buf = io.BytesIO()
     doc.save(buf)
     src = zipfile.ZipFile(buf)
@@ -212,8 +192,8 @@ def save_stable(doc, path) -> None:
             out.writestr(fixed, src.read(info.filename))
 
 
+# Ghép phần 1 + phần 2 NĐ 168 trong bộ nhớ (dùng chung cho main và kiểm toán)
 def build_merged():
-    """Ghép p1 + p2 trong bộ nhớ (chưa lưu). Dùng chung cho main() và script kiểm toán."""
     doc1 = Document(P1)
     doc2 = Document(P2)
 
@@ -232,6 +212,7 @@ def build_merged():
     return doc1, (removed1, removed2, blocks2, drawings, fixed)
 
 
+# Chạy bước 1.1b: ghép, lưu hop-nhat-nd-168.docx, kiểm tra
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="ghi đè file hợp nhất đã có")

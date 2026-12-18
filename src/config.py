@@ -1,9 +1,6 @@
-"""Cấu hình chung của project.
+# Cấu hình chung của project.
+# Mọi tham số (key, tên model, đường dẫn...) =>  `from src.config import ...`.
 
-Mọi tham số (key, tên model, đường dẫn...) đều đọc ở ĐÂY,
-các file khác chỉ việc `from src.config import ...`.
-Lợi ích: muốn đổi model hay đường dẫn chỉ sửa 1 chỗ.
-"""
 import os
 from pathlib import Path
 
@@ -20,10 +17,10 @@ load_dotenv(ROOT_DIR / ".env")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
-# Embedding model (bước 1.5): chạy trên máy, tải từ Hugging Face lần đầu (~2,3 GB)
+# Embedding model (bước 1.5): chạy trên máy
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3")
 
-# Đường dẫn dữ liệu (dùng từ giai đoạn 1)
+# Đường dẫn dữ liệu
 RAW_DIR = ROOT_DIR / "data" / "raw"
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 VECTORSTORE_DIR = ROOT_DIR / "vectorstore"
