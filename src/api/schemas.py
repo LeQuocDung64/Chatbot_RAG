@@ -108,6 +108,7 @@ class Health(BaseModel):
     collection: str
     chunks: int
     index_stale: list[str] = Field(description="Lý do index có thể đã cũ (rỗng = khớp dữ liệu và code hiện tại)")
+    gemini_key: bool = Field(description="Đã có GEMINI_API_KEY chưa (bước 9.3; không trả giá trị key)")
 
 
 # Body lỗi Gemini của POST /ask (3.4): 429 / 502 / 503 / 504 / 500

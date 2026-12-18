@@ -374,13 +374,19 @@ class LLMError(Exception):
         self.kind = kind
 
 
+# Bước 9.3: đã có key thật chưa (chỉ trả có / không, không bao giờ trả giá trị key)
+def gemini_key_set() -> bool:
+    return bool(GEMINI_API_KEY) and not GEMINI_API_KEY.startswith("dien_key")
+
+
 # Tạo client Gemini 1 lần, bật thử lại có sẵn của SDK (mặc định SDK KHÔNG thử lại)
 @lru_cache(maxsize=1)
 def get_client():
     from google import genai
     from google.genai import types
-    if not GEMINI_API_KEY or GEMINI_API_KEY.startswith("dien_key"):
-        raise LLMError("config", "Chưa có GEMINI_API_KEY trong file .env")
+    if not gemini_key_set():
+        raise LLMError("config", "Chưa có GEMINI_API_KEY: chạy trên máy thì điền vào file .env, "
+                                 "trên Hugging Face Spaces thì thêm vào Settings → Secrets")
     retry = types.HttpRetryOptions(attempts=LLM_ATTEMPTS, initial_delay=2, exp_base=2, max_delay=16, jitter=1,
                                    http_status_codes=RETRY_CODES)
     return genai.Client(api_key=GEMINI_API_KEY,

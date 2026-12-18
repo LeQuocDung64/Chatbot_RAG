@@ -47,7 +47,19 @@ def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "embedding_model": main.EMBEDDING_MODEL, "gemini_model": main.GEMINI_MODEL,
-                        "collection": main.collection_name(), "chunks": 325, "index_stale": []}
+                        "collection": main.collection_name(), "chunks": 325, "index_stale": [],
+                        "gemini_key": main.gemini_key_set()}
+
+
+# /health chỉ báo có / không có key, không lộ giá trị (bước 9.3)
+@pytest.mark.parametrize("key, expected", [("AIza-khoa-that-12345", True), ("", False), (None, False),
+                                           ("dien_key_cua_ban_vao_day", False)])
+def test_health_reports_key_presence(client, monkeypatch, key, expected):
+    from src.rag import pipeline
+    monkeypatch.setattr(pipeline, "GEMINI_API_KEY", key)
+    body = client.get("/health").json()
+    assert body["gemini_key"] is expected
+    assert not (key and key in str(body))
 
 
 def test_ask_answer(client):

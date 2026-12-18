@@ -9,7 +9,7 @@ from src.api.schemas import AskRequest, AskResponse, ErrorDetail, Health, Latenc
 from src.config import EMBEDDING_MODEL, GEMINI_MODEL
 from src.indexing.build_index import collection_name, stale_reasons
 from src.indexing.embedder import get_model
-from src.rag.pipeline import LLMError, ask, collection, law_text, law_text_old, retrieve, transition
+from src.rag.pipeline import LLMError, ask, collection, gemini_key_set, law_text, law_text_old, retrieve, transition
 from src.utils.logger import make_record, write_record
 
 
@@ -43,7 +43,8 @@ app = FastAPI(title="Chatbot luật xử phạt giao thông đường bộ",
 def health() -> Health:
     col = collection()
     return Health(status="ok", embedding_model=EMBEDDING_MODEL, gemini_model=GEMINI_MODEL,
-                  collection=collection_name(), chunks=col.count(), index_stale=stale_reasons(col.metadata or {}))
+                  collection=collection_name(), chunks=col.count(), index_stale=stale_reasons(col.metadata or {}),
+                  gemini_key=gemini_key_set())
 
 
 # Bước 3.4: loại lỗi Gemini -> mã HTTP. Client biết nên thử lại (429/503/504) hay phải sửa cấu hình (500)

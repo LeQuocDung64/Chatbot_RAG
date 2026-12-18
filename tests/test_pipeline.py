@@ -178,4 +178,5 @@ def test_get_client_without_key(monkeypatch):
     with pytest.raises(pipeline.LLMError) as e:
         pipeline.get_client()
     assert e.value.kind == "config"
+    assert "Secrets" in str(e.value) and ".env" in str(e.value)   # 9.3: chỉ cách sửa cho cả máy local lẫn HF
     pipeline.get_client.cache_clear()
