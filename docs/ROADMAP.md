@@ -199,10 +199,10 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 - [x] 7.2 Script tính latency p50/p95 từ log
 
 ---
-
+ 
 ## Giai đoạn 8: Docker
 
-- [ ] 8.1 `Dockerfile`: tải sẵn embedding model lúc build
+- [x] 8.1 `Dockerfile`: tải sẵn embedding model lúc build
 - [ ] 8.2 `docker-compose.yml`: service `api` + `ui`, chạy bằng `docker compose up`
 - [ ] 8.3 `.env` truyền vào lúc chạy, không nằm trong image
 

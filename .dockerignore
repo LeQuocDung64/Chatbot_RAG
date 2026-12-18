@@ -1,0 +1,16 @@
+# Bước 8.1
+.env
+.env.*
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+logs/
+data/processed/
+data/raw/*.pdf
+eval/results/
+docs/
+.claude/
+.vscode/
+.idea/
