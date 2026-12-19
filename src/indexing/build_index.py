@@ -154,6 +154,55 @@ def stale_reasons(meta: dict) -> list[str]:
     return reasons
 
 
+# Bước 9.6: vector đã embed lưu trong repo, khóa = hash chữ của đoạn -> máy mới (Streamlit Cloud, Docker) không phải
+# embed lại. 
+VECTOR_CACHE_DIR = ROOT_DIR / "data" / "vectors"
+
+
+# File vector lưu sẵn của cách cắt đang dùng, ví dụ data/vectors/nd168_khoan.npz
+def vector_cache_file() -> Path:
+    return VECTOR_CACHE_DIR / f"{collection_name()}.npz"
+
+
+# Hash SHA-256 của chữ 1 đoạn (khóa tra vector)
+def text_key(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# Đọc file vector lưu sẵn -> {hash chữ: vector}; không có file / khác embedding model -> rỗng
+def load_cached_vectors(path: Path | None = None) -> dict:
+    path = path or vector_cache_file()
+    if not path.exists():
+        return {}
+    with np.load(path) as data:
+        if str(data["model"]) != EMBEDDING_MODEL:
+            return {}
+        return dict(zip(data["keys"].tolist(), data["vecs"]))
+
+
+# Embed các đoạn, đoạn nào đã có vector lưu sẵn (cùng hash chữ) thì dùng lại -> (ma trận vector, số đoạn dùng lại)
+def embed_with_cache(texts: list[str], path: Path | None = None) -> tuple[np.ndarray, int]:
+    cache = load_cached_vectors(path)
+    keys = [text_key(t) for t in texts]
+    missing = [i for i, k in enumerate(keys) if k not in cache]
+    new = embed_documents([texts[i] for i in missing]) if missing else []
+    fresh = dict(zip(missing, new))
+    vecs = np.stack([fresh[i] if i in fresh else cache[k] for i, k in enumerate(keys)]).astype(np.float32)
+    return vecs, len(texts) - len(missing)
+
+
+# Ghi file vector lưu sẵn; nội dung y hệt file cũ thì không ghi (tránh git báo file đổi sau mỗi lần build)
+def save_cached_vectors(texts: list[str], vecs: np.ndarray, path: Path | None = None) -> bool:
+    path = path or vector_cache_file()
+    keys = [text_key(t) for t in texts]
+    old = load_cached_vectors(path)
+    if list(old) == keys and all(np.array_equal(old[k], v) for k, v in zip(keys, vecs)):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, keys=np.array(keys), vecs=vecs.astype(np.float32), model=np.array(EMBEDDING_MODEL))
+    return True
+
+
 # Lập bảng tra (Điều, khoản) -> dòng mở đầu khoản (chứa mức phạt)
 def khoan_leads(blocks) -> dict:
     # Luật xử phạt viết kiểu "câu dẫn + danh sách điểm": MỨC PHẠT nằm ở câu dẫn khoản,
@@ -383,8 +432,9 @@ def build() -> tuple[list, np.ndarray, list, list]:
           f"{sum(len(d) for _, d in khoan_diems)} điểm (tính cả lặp do overlap)")
 
     t0 = time.perf_counter()
-    vecs = embed_documents([c.text for c in chunks])
-    print(f"Embed xong: {vecs.shape} trong {time.perf_counter() - t0:.1f}s")
+    vecs, reused = embed_with_cache([c.text for c in chunks])   # 9.6: dùng lại vector lưu sẵn
+    print(f"Embed xong: {vecs.shape} trong {time.perf_counter() - t0:.1f}s "
+          f"(dùng lại {reused}/{len(chunks)} vector lưu sẵn trong {vector_cache_file().relative_to(ROOT_DIR).as_posix()})")
 
     client = get_client()
     if cfg["collection"] in [c.name for c in client.list_collections()]:
@@ -525,6 +575,8 @@ def main() -> None:
     if problems:
         sys.exit(1)
     report_clean()   # index mới đã kiểm tra đạt -> dọn thư mục vector của các lần build cũ
+    if save_cached_vectors([c.text for c in chunks], vecs):   # 9.6: chỉ lưu khi index đã kiểm tra đạt
+        print(f"Đã lưu vector vào {vector_cache_file().relative_to(ROOT_DIR).as_posix()} (nhớ commit file này)")
 
     col = get_collection()
     print(f"Thông tin collection: {col.metadata}")

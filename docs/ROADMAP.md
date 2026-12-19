@@ -216,6 +216,7 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 - [x] 9.3 Key lưu trong **Secrets** của Space
 - [x] 9.4 Quyết định: build vectorstore lúc `docker build` hay commit sẵn
 - [x] 9.5 Deploy trên **Streamlit Community Cloud** `app/cloud_app.py` gọi thẳng API trong tiến trình, tự dựng index lần đầu
+- [x] 9.6 Lưu sẵn vector trong repo (`data/vectors/`, khóa = hash chữ của đoạn): máy mới không phải embed lại, Streamlit Cloud không bị hạ CPU
 
 ---
 

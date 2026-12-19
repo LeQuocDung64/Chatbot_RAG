@@ -32,6 +32,7 @@ COPY --chown=user src/config.py src/
 COPY --chown=user src/ingest/ src/ingest/
 COPY --chown=user src/indexing/ src/indexing/
 COPY --chown=user data/raw/ data/raw/
+COPY --chown=user data/vectors/ data/vectors/
 RUN python -m src.indexing.build_index
 
 COPY --chown=user src/ src/
