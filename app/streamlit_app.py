@@ -1,5 +1,6 @@
 # Bước 4.1-4.3: giao diện chat. Chạy API trước (python -X utf8 -m src.api.main), rồi: streamlit run app/streamlit_app.py
-# Giao diện CHỈ gọi API qua HTTP, không import code trong src/ -> tách được thành container riêng khi deploy.
+# Giao diện gọi API qua HTTP -> tách được thành container riêng khi deploy.
+# Bước 9.5: API_URL=direct (Streamlit Cloud) -> chạy chính APIngay trong tiến trình, không cần server riêng.
 # Màu sắc: .streamlit/config.toml
 import os
 
@@ -20,7 +21,7 @@ ERROR_HINT = {
     "overloaded": "Gemini đang quá tải. Thử hỏi lại sau ít phút.",
     "timeout": "Gemini trả lời quá lâu. Thử hỏi lại.",
     "bad_output": "Gemini trả về kết quả không đọc được. Thử hỏi lại hoặc diễn đạt khác.",
-    "config": "Máy chủ API chưa cấu hình đúng (khóa Gemini hoặc tên model). Kiểm tra file .env của API.",
+    "config": "Máy chủ API chưa cấu hình đúng (khóa Gemini hoặc tên model). Kiểm tra file .env của API (trên Streamlit Cloud: mục Secrets).",
 }
 
 
@@ -31,10 +32,27 @@ class ApiError(Exception):
         self.text, self.detail = text, detail
 
 
+# Bước 9.5: nạp API (model + index) MỘT lần cho cả app, gọi /ask trong bộ nhớ
+@st.cache_resource(show_spinner="Đang nạp model tìm kiếm (khoảng 1 phút, chỉ lần đầu mở app)...")
+def local_api():
+    from fastapi.testclient import TestClient
+    from src.api.main import app
+    client = TestClient(app, raise_server_exceptions=False)   # lỗi server -> HTTP 500 như API thật
+    client.__enter__()                                        # chạy lifespan: nạp model + index
+    return client
+
+
+# Gửi câu hỏi tới POST /ask: qua HTTP, hoặc gọi thẳng khi API_URL=direct
+def post_ask(question: str):
+    if API_URL == "direct":
+        return local_api().post("/ask", json={"question": question})
+    return requests.post(f"{API_URL}/ask", json={"question": question}, timeout=TIMEOUT_S)
+
+
 # Gửi câu hỏi tới POST /ask, trả về JSON (AskResponse của bước 3.1); mọi lỗi -> ApiError
 def ask_api(question: str) -> dict:
     try:
-        r = requests.post(f"{API_URL}/ask", json={"question": question}, timeout=TIMEOUT_S)
+        r = post_ask(question)
     except requests.ConnectionError as e:   # đặt trước Timeout: ConnectTimeout thuộc cả hai, nghĩa là không tới được máy chủ
         raise ApiError(f"Không kết nối được máy chủ API ({API_URL}). "
                        "Hãy chạy API trước: `python -X utf8 -m src.api.main`") from e
@@ -42,7 +60,7 @@ def ask_api(question: str) -> dict:
         raise ApiError(f"API không trả lời sau {TIMEOUT_S} giây. Thử hỏi lại sau.") from e
     if r.status_code == 422:
         raise ApiError(f"Câu hỏi không hợp lệ: cần từ 3 đến {MAX_CHARS} ký tự.")
-    if not r.ok:
+    if r.status_code >= 400:
         try:
             body = r.json()
         except ValueError:   # lỗi không phải JSON (ví dụ proxy trả HTML)
@@ -91,6 +109,9 @@ with st.sidebar:
 
 st.title("🚦 Tra cứu mức phạt giao thông")
 st.caption("Hỏi bằng tiếng Việt về mức phạt vi phạm giao thông đường bộ")
+
+if API_URL == "direct":   # 9.5: nạp model ngay khi mở trang, không để câu hỏi đầu tiên phải chờ
+    local_api()
 
 if "messages" not in st.session_state:   # lịch sử chat, giữ qua các lần Streamlit chạy lại script
     st.session_state.messages = []
