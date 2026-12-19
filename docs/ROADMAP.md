@@ -222,8 +222,8 @@ Thử thêm: đưa tay c0049 + c0050 + c0051 cho Gemini → trả lời đúng 4
 
 ## Giai đoạn 10: README chuyên nghiệp
 
-- [ ] Bài toán, sơ đồ kiến trúc (Mermaid), tech stack
-- [ ] Cách chạy: local, Docker
-- [ ] Bảng kết quả giai đoạn 6
-- [ ] Ảnh/GIF demo, link Space
-- [ ] Hạn chế và hướng phát triển
+- [x] Bài toán, sơ đồ kiến trúc (Mermaid), tech stack
+- [x] Cách chạy: local, Docker
+- [x] Bảng kết quả giai đoạn 6
+- [x] Ảnh/GIF demo, link Space
+- [x] Hạn chế và hướng phát triển
